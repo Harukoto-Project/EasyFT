@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.png -text
+*.ico -text
+*.icns -text
+
+LICENSES/rust-generic-array-0.14.7-LICENSE -text
+LICENSES/rust-polling-2.8.0-LICENSE-APACHE -text
+LICENSES/rust-polling-2.8.0-LICENSE-MIT -text
+LICENSES/rust-quick-xml-0.43.0-LICENSE-MIT.md -text
+LICENSES/rust-virtualcam-0.1.1-LICENSE -text
+LICENSES/web-typescript-5.9.3-LICENSE.txt -text
