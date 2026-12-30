@@ -58,6 +58,18 @@ pub const ARKIT_NAMES: [&str; 52] = [
     "tongueOut",
 ];
 
+pub const HEAD_EYE_NAMES: [&str; 9] = [
+    "HeadYaw",
+    "HeadPitch",
+    "HeadRoll",
+    "EyeLeftX",
+    "EyeLeftY",
+    "EyeLeftZ",
+    "EyeRightX",
+    "EyeRightY",
+    "EyeRightZ",
+];
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AvatarParameterSet {
     pub parameters: BTreeMap<String, String>,
@@ -98,6 +110,76 @@ impl ExpressionProcessor {
         let v = |name: &str| raw_values.get(name).copied().unwrap_or(0.0);
         let mut out = BTreeMap::new();
         for (name, value) in [
+            ("EyeSquintLeft", v("eyeSquintLeft")),
+            ("EyeSquintRight", v("eyeSquintRight")),
+            ("EyeWideLeft", v("eyeWideLeft")),
+            ("EyeWideRight", v("eyeWideRight")),
+            ("BrowPinchLeft", v("browDownLeft")),
+            ("BrowPinchRight", v("browDownRight")),
+            ("BrowLowererLeft", v("browDownLeft")),
+            ("BrowLowererRight", v("browDownRight")),
+            ("BrowInnerUpLeft", v("browInnerUp")),
+            ("BrowInnerUpRight", v("browInnerUp")),
+            ("BrowOuterUpLeft", v("browOuterUpLeft")),
+            ("BrowOuterUpRight", v("browOuterUpRight")),
+            ("CheekSquintLeft", v("cheekSquintLeft")),
+            ("CheekSquintRight", v("cheekSquintRight")),
+            ("CheekPuffLeft", v("cheekPuff")),
+            ("CheekPuffRight", v("cheekPuff")),
+            ("JawOpen", v("jawOpen")),
+            ("JawRight", v("jawRight")),
+            ("JawLeft", v("jawLeft")),
+            ("JawForward", v("jawForward")),
+            ("MouthClosed", v("mouthClose")),
+            ("LipFunnelUpperLeft", v("mouthFunnel")),
+            ("LipFunnelUpperRight", v("mouthFunnel")),
+            ("LipFunnelLowerLeft", v("mouthFunnel")),
+            ("LipFunnelLowerRight", v("mouthFunnel")),
+            ("LipPuckerUpperLeft", v("mouthPucker")),
+            ("LipPuckerUpperRight", v("mouthPucker")),
+            ("LipPuckerLowerLeft", v("mouthPucker")),
+            ("LipPuckerLowerRight", v("mouthPucker")),
+            ("MouthUpperUpLeft", v("mouthUpperUpLeft")),
+            ("MouthUpperUpRight", v("mouthUpperUpRight")),
+            ("NoseSneerLeft", v("noseSneerLeft")),
+            ("NoseSneerRight", v("noseSneerRight")),
+            ("MouthLowerDownLeft", v("mouthLowerDownLeft")),
+            ("MouthLowerDownRight", v("mouthLowerDownRight")),
+            ("MouthUpperRight", v("mouthRight")),
+            ("MouthUpperLeft", v("mouthLeft")),
+            ("MouthLowerRight", v("mouthRight")),
+            ("MouthLowerLeft", v("mouthLeft")),
+            ("MouthCornerPullLeft", v("mouthSmileLeft")),
+            ("MouthCornerPullRight", v("mouthSmileRight")),
+            ("MouthCornerSlantLeft", v("mouthSmileLeft")),
+            ("MouthCornerSlantRight", v("mouthSmileRight")),
+            ("MouthFrownLeft", v("mouthFrownLeft")),
+            ("MouthFrownRight", v("mouthFrownRight")),
+            ("MouthStretchLeft", v("mouthStretchLeft")),
+            ("MouthStretchRight", v("mouthStretchRight")),
+            ("MouthDimpleLeft", v("mouthDimpleLeft")),
+            ("MouthDimpleRight", v("mouthDimpleRight")),
+            ("MouthPressLeft", v("mouthPressLeft")),
+            ("MouthPressRight", v("mouthPressRight")),
+            ("MouthTightenerLeft", v("mouthClose")),
+            ("MouthTightenerRight", v("mouthClose")),
+            ("LipSuckLowerLeft", v("mouthRollLower")),
+            ("LipSuckLowerRight", v("mouthRollLower")),
+            ("LipSuckUpperLeft", v("mouthRollUpper")),
+            ("LipSuckUpperRight", v("mouthRollUpper")),
+            ("MouthRaiserLower", v("mouthShrugLower")),
+            ("MouthRaiserUpper", v("mouthShrugUpper")),
+            ("TongueOut", v("tongueOut")),
+        ] {
+            out.insert(name.into(), value.clamp(0.0, 1.0));
+        }
+        for (name, value) in [
+            ("EyeOpenLeft", 1.0 - v("eyeBlinkLeft")),
+            ("EyeOpenRight", 1.0 - v("eyeBlinkRight")),
+            (
+                "EyeOpen",
+                1.0 - (v("eyeBlinkLeft") + v("eyeBlinkRight")) * 0.5,
+            ),
             ("EyeClosedLeft", v("eyeBlinkLeft")),
             ("EyeClosedRight", v("eyeBlinkRight")),
             ("EyeClosed", (v("eyeBlinkLeft") + v("eyeBlinkRight")) * 0.5),
@@ -125,6 +207,8 @@ impl ExpressionProcessor {
                 "BrowOuterUp",
                 v("browOuterUpLeft").max(v("browOuterUpRight")),
             ),
+            ("CheekPuffSuckLeft", v("cheekPuff")),
+            ("CheekPuffSuckRight", v("cheekPuff")),
             ("CheekPuffSuck", v("cheekPuff")),
             (
                 "CheekSquint",
@@ -133,14 +217,24 @@ impl ExpressionProcessor {
             ("JawOpen", v("jawOpen")),
             ("JawX", (v("jawRight") - v("jawLeft")).clamp(-1.0, 1.0)),
             ("JawZ", v("jawForward")),
-            ("MouthOpen", v("jawOpen")),
+            (
+                "MouthOpen",
+                (v("mouthUpperUpLeft")
+                    + v("mouthUpperUpRight")
+                    + v("mouthLowerDownLeft")
+                    + v("mouthLowerDownRight"))
+                    * 0.25,
+            ),
             (
                 "MouthSmile",
-                ((v("mouthSmileLeft") + v("mouthSmileRight")) * 0.5).clamp(0.0, 1.0),
+                (((v("mouthSmileLeft") * 0.8 + v("mouthSmileLeft") * 0.2)
+                    + (v("mouthSmileRight") * 0.8 + v("mouthSmileRight") * 0.2))
+                    * 0.5)
+                    .clamp(0.0, 1.0),
             ),
             (
                 "MouthX",
-                (v("mouthLeft") - v("mouthRight")).clamp(-1.0, 1.0),
+                (v("mouthRight") - v("mouthLeft")).clamp(-1.0, 1.0),
             ),
             (
                 "MouthCornerYLeft",
@@ -198,10 +292,9 @@ impl ExpressionProcessor {
             out.insert(name.into(), value.clamp(-1.0, 1.0));
         }
         for (name, index) in [("HeadYaw", 52), ("HeadPitch", 53), ("HeadRoll", 54)] {
-            out.insert(
-                name.into(),
-                input.get(index).copied().unwrap_or(0.0).clamp(-1.0, 1.0),
-            );
+            let raw = input.get(index).copied().unwrap_or(0.0);
+            let value = self.calibrated(name, raw);
+            out.insert(name.into(), value);
         }
         for (name, index) in [
             ("EyeLeftX", 55),
@@ -212,24 +305,54 @@ impl ExpressionProcessor {
             ("EyeRightZ", 60),
         ] {
             let value = input.get(index).copied().unwrap_or(0.0);
+            let value = self.calibrated(name, value);
+            let gaze = match name {
+                "EyeLeftX" => v("eyeLookOutLeft") - v("eyeLookInLeft"),
+                "EyeRightX" => v("eyeLookInRight") - v("eyeLookOutRight"),
+                "EyeLeftY" => v("eyeLookUpLeft") - v("eyeLookDownLeft"),
+                "EyeRightY" => v("eyeLookUpRight") - v("eyeLookDownRight"),
+                _ => 0.0,
+            };
             out.insert(
                 name.into(),
-                if name.ends_with('Y') { -value } else { value }.clamp(-1.0, 1.0),
+                (if name.ends_with('Y') { -value } else { value } + gaze).clamp(-1.0, 1.0),
             );
         }
         out
     }
     pub fn calibrate_neutral(&mut self, values: &BTreeMap<String, f32>) {
         for (name, value) in values {
+            let (min, max) = if HEAD_EYE_NAMES.contains(&name.as_str()) {
+                (-1.0, 1.0)
+            } else {
+                (0.0, 1.0)
+            };
             self.calibration.insert(
                 name.clone(),
                 Calibration {
                     neutral: *value,
-                    min: 0.0,
-                    max: 1.0,
+                    min,
+                    max,
                 },
             );
         }
+    }
+
+    fn calibrated(&self, name: &str, raw: f32) -> f32 {
+        let value = self
+            .calibration
+            .get(name)
+            .map(|calibration| {
+                if raw >= calibration.neutral {
+                    (raw - calibration.neutral)
+                        / (calibration.max - calibration.neutral).max(0.0001)
+                } else {
+                    (raw - calibration.neutral)
+                        / (calibration.neutral - calibration.min).max(0.0001)
+                }
+            })
+            .unwrap_or(raw);
+        value.clamp(-1.0, 1.0)
     }
     pub fn calibrate_reset(&mut self) {
         self.calibration.clear();
@@ -252,14 +375,14 @@ pub fn binary_parameter_values(
         .checked_shl(bit_indices.len().min(31) as u32)
         .unwrap_or(1) as f32;
     let encoded = if magnitude > 0.99999 {
-        max as u64
+        max as u64 - 1
     } else {
         (magnitude * max) as u64
     };
     for (index, bit) in bit_indices.iter().enumerate() {
         result.push((
             format!("{name}{bit}"),
-            OscType::Bool((encoded & (1u64 << index)) != 0),
+            OscType::Bool((value >= 0.0 || has_negative) && (encoded & (1u64 << index)) != 0),
         ));
     }
     result
@@ -293,15 +416,15 @@ pub fn osc_messages(
                 }
             }
             let negative_address = format!("{address}Negative");
-            if avatar
+            let has_negative = avatar
                 .parameters
                 .get(&negative_address)
                 .is_some_and(|kind| {
                     matches!(kind.to_ascii_lowercase().as_str(), "b" | "bool" | "binary")
-                })
-            {
+                });
+            if has_negative {
                 messages.push(OscMessage {
-                    addr: negative_address,
+                    addr: negative_address.clone(),
                     args: vec![OscType::Bool(*value < 0.0)],
                 });
             }
@@ -324,14 +447,16 @@ pub fn osc_messages(
             let max = 1u64.checked_shl(bits.len().min(31) as u32).unwrap_or(1);
             let magnitude = value.abs().clamp(0.0, 1.0);
             let encoded = if magnitude > 0.99999 {
-                max
+                max.saturating_sub(1)
             } else {
                 (magnitude * max as f32) as u64
             };
-            for (index, (candidate, _)) in bits.iter().enumerate() {
+            for (candidate, bit) in bits.iter() {
                 messages.push(OscMessage {
                     addr: (*candidate).clone(),
-                    args: vec![OscType::Bool(encoded & (1u64 << index) != 0)],
+                    args: vec![OscType::Bool(
+                        (*value >= 0.0 || has_negative) && encoded & u64::from(*bit) != 0,
+                    )],
                 });
             }
         }
@@ -345,8 +470,10 @@ pub fn parse_oscquery_json(value: &serde_json::Value) -> AvatarParameterSet {
             for (name, child) in children {
                 let next = format!("{path}/{name}");
                 if let Some(kind) = child.get("TYPE").and_then(serde_json::Value::as_str) {
-                    if ["f", "float", "i", "int", "b", "bool", "binary"]
-                        .contains(&kind.to_ascii_lowercase().as_str())
+                    if [
+                        "f", "float", "i", "int", "b", "bool", "binary", "t", "true", "false",
+                    ]
+                    .contains(&kind.to_ascii_lowercase().as_str())
                     {
                         out.insert(next.clone(), kind.to_string());
                     }
@@ -395,23 +522,67 @@ mod tests {
         let mut input = vec![0.0; 61];
         input[15] = 0.2;
         input[16] = 0.8;
+        input[21] = 0.2;
+        input[22] = 0.7;
         input[55] = 0.1;
         input[56] = 0.2;
         input[58] = 0.3;
         input[59] = 0.4;
         let values = ExpressionProcessor::default().process(&input);
         assert!((values["JawX"] - 0.6).abs() < 0.001);
+        assert!((values["MouthX"] - 0.5).abs() < 0.001);
         assert!((values["EyeLeftX"] - 0.1).abs() < 0.001);
         assert!((values["EyeLeftY"] + 0.2).abs() < 0.001);
         assert!((values["EyeRightX"] - 0.3).abs() < 0.001);
         assert!((values["EyeRightY"] + 0.4).abs() < 0.001);
         assert!(values.contains_key("MouthSmile"));
     }
+
+    #[test]
+    fn every_livelink_value_contributes_to_unified_output() {
+        let baseline = ExpressionProcessor::default().process(&[0.0; 61]);
+        for index in 0..61 {
+            let mut input = [0.0; 61];
+            input[index] = 0.5;
+            let values = ExpressionProcessor::default().process(&input);
+            assert!(
+                values.iter().any(|(name, value)| {
+                    baseline
+                        .get(name)
+                        .is_some_and(|before| (value - before).abs() > 0.001)
+                }),
+                "Live Link index {index} was not mapped"
+            );
+        }
+    }
     #[test]
     fn binary_bits_and_negative() {
         let values = binary_parameter_values("Mouth", -0.5, &[1, 2, 4, 8, 16], true);
         assert_eq!(values.len(), 6);
         assert_eq!(values[0].1, OscType::Bool(true));
+    }
+
+    #[test]
+    fn sends_t_f_and_unified_binary_parameters() {
+        let avatar = AvatarParameterSet {
+            parameters: BTreeMap::from([
+                ("/avatar/parameters/v2/EyeClosedLeft".into(), "T".into()),
+                ("/avatar/parameters/v2/JawOpen1".into(), "b".into()),
+                ("/avatar/parameters/v2/JawOpen2".into(), "b".into()),
+                ("/avatar/parameters/v2/JawOpenNegative".into(), "b".into()),
+            ]),
+        };
+        let values = BTreeMap::from([("EyeClosedLeft".into(), 0.8), ("JawOpen".into(), -0.5)]);
+        let messages = osc_messages(&values, &avatar);
+        assert!(messages.iter().any(|message| {
+            message.addr.ends_with("EyeClosedLeft") && message.args == vec![OscType::Bool(true)]
+        }));
+        assert!(messages.iter().any(|message| {
+            message.addr.ends_with("JawOpenNegative") && message.args == vec![OscType::Bool(true)]
+        }));
+        assert!(messages
+            .iter()
+            .any(|message| message.addr.ends_with("JawOpen1")));
     }
     #[test]
     fn avatar_prefix_filtering() {

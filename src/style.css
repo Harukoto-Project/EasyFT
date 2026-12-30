@@ -212,7 +212,7 @@ p {
   padding: 0 15px;
   border: 0;
   border-radius: 4px;
-  background: #3b82f6;
+  background: #1d4ed8;
   color: #fff;
   font-size: 11px;
 }
@@ -228,7 +228,7 @@ p {
   overflow: hidden;
   border-radius: 4px;
   background: #1b1b1b;
-  color: #777;
+  color: #9ca3af;
 }
 .preview > div {
   display: flex;
@@ -238,7 +238,7 @@ p {
   font-size: 11px;
 }
 .preview small {
-  color: #777;
+  color: #9ca3af;
 }
 .preview img {
   width: 100%;

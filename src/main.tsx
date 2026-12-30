@@ -1,6 +1,6 @@
 import '@fontsource/biz-udpgothic/400.css';
 import '@fontsource/biz-udpgothic/700.css';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { check, type Update as TauriUpdate } from '@tauri-apps/plugin-updater';
@@ -45,9 +45,15 @@ type Status = {
   osc_available: boolean;
   osc_error: string | null;
   sending_parameter_count: number;
+  detected_parameter_count: number;
+  supported_parameter_count: number;
   livelink_state: string;
   livelink_error: string | null;
+  livelink_invalid_packets: number;
+  livelink_last_received_age_ms: number | null;
   send_error: string | null;
+  settings_error: string | null;
+  avatar_change_error: string | null;
 };
 type AppError = { code: string; title: string; cause: string; action: string };
 type Update = {
@@ -87,6 +93,22 @@ function toAppError(reason: unknown): AppError {
     cause: String(reason),
     action: '設定と接続状態を確認して再試行してください。',
   };
+}
+function updateFailureMessage(reason: unknown) {
+  const detail = String(reason).toLowerCase();
+  return detail.includes('404') || detail.includes('not found')
+    ? '公開済みの更新情報がありません。現在のバージョンを引き続き使用できます。'
+    : '更新を確認できません。ネットワーク接続を確認して再試行してください。';
+}
+function liveLinkSummary(status: Status) {
+  let summary = status.livelink_running
+    ? `${status.livelink_fps.toFixed(0)}fps受信中`
+    : status.livelink_state;
+  if (status.livelink_invalid_packets > 0)
+    summary += `・不正${status.livelink_invalid_packets}件`;
+  if (status.livelink_last_received_age_ms !== null)
+    summary += `・最終受信${Math.floor(status.livelink_last_received_age_ms / 1000)}秒前`;
+  return summary;
 }
 const defaults: Settings = {
   rtsp_url: '',
@@ -191,9 +213,15 @@ const mockStatus: Status = {
   osc_available: mockMode === 'normal',
   osc_error: null,
   sending_parameter_count: mockMode === 'normal' ? 42 : 0,
+  detected_parameter_count: mockMode === 'normal' ? 42 : 0,
+  supported_parameter_count: mockMode === 'normal' ? 42 : 0,
   livelink_state: mockMode === 'error' ? 'データ未受信' : '停止中',
   livelink_error: mockMode === 'error' ? 'LiveLinkNoData' : null,
+  livelink_invalid_packets: 0,
+  livelink_last_received_age_ms: null,
   send_error: null,
+  settings_error: null,
+  avatar_change_error: null,
 };
 function App() {
   const [settings, setSettings] = useState(defaults);
@@ -208,13 +236,18 @@ function App() {
     osc_available: false,
     osc_error: null,
     sending_parameter_count: 0,
+    detected_parameter_count: 0,
+    supported_parameter_count: 0,
     livelink_state: '停止中',
     livelink_error: null,
+    livelink_invalid_packets: 0,
+    livelink_last_received_age_ms: null,
     send_error: null,
+    settings_error: null,
+    avatar_change_error: null,
   });
   const [page, setPage] = useState('概要');
   const [error, setError] = useState<AppError | null>(null);
-  const [parameters, setParameters] = useState(mockMode === 'normal' ? 42 : 0);
   const [ip, setIp] = useState('');
   const [previewSrc, setPreviewSrc] = useState('');
   const [update, setUpdate] = useState<Update | null>(null);
@@ -222,6 +255,9 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [recording, setRecording] = useState(false);
+  const settingsRef = useRef(settings);
+  const saveQueue = useRef(Promise.resolve());
+  const saveTimer = useRef<number | undefined>(undefined);
   const call = useCallback(
     async <T,>(command: string, args?: Record<string, unknown>): Promise<T> =>
       invoke<T>(command, args),
@@ -244,7 +280,9 @@ function App() {
     try {
       setStatus(await call<Status>('get_status'));
       if (!settingsLoaded) {
-        setSettings(await call<Settings>('get_settings'));
+        const loaded = await call<Settings>('get_settings');
+        settingsRef.current = loaded;
+        setSettings(loaded);
         setSettingsLoaded(true);
       }
       setPreviewSrc((await call<string | null>('get_preview_frame')) ?? '');
@@ -272,7 +310,7 @@ function App() {
     }, 1500);
     void call<string>('get_local_ip')
       .then(setIp)
-      .catch(() => undefined);
+      .catch((reason) => setError(toAppError(reason)));
     void check()
       .then((found) => {
         setPendingUpdate(found);
@@ -289,11 +327,7 @@ function App() {
             : null,
         );
       })
-      .catch(() =>
-        setMessage(
-          '更新を確認できません。ネットワーク接続を確認して再試行してください。',
-        ),
-      );
+      .catch((reason) => setMessage(updateFailureMessage(reason)));
     return () => window.clearInterval(timer);
   }, [call, refresh]);
   useEffect(() => {
@@ -306,14 +340,32 @@ function App() {
     if (settingsLoaded && !settings.setup_completed && page === '概要')
       setPage('セットアップ');
   }, [settings.setup_completed, settingsLoaded, page]);
-  const save = async (next: Settings) => {
+  const save = async (next: Settings, debounce = false) => {
+    settingsRef.current = next;
     setSettings(next);
-    if (isTauri)
+    if (isTauri) {
+      if (debounce) {
+        if (saveTimer.current !== undefined)
+          window.clearTimeout(saveTimer.current);
+        saveTimer.current = window.setTimeout(() => {
+          void save(settingsRef.current);
+        }, 300);
+        return;
+      }
+      if (saveTimer.current !== undefined) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = undefined;
+      }
+      const task = saveQueue.current.then(() =>
+        call<void>('save_settings', { value: settingsRef.current }),
+      );
+      saveQueue.current = task.catch(() => undefined);
       try {
-        await call<void>('save_settings', { value: next });
+        await task;
       } catch (reason) {
         setError(toAppError(reason));
       }
+    }
   };
   const action = async (run: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -342,12 +394,16 @@ function App() {
     );
   const calibrate = (kind: string) =>
     action(
-      () =>
-        kind === 'neutral'
-          ? call('calibrate_neutral')
-          : kind === 'reset'
-            ? call('calibrate_reset')
-            : call('set_calibration_recording', { enabled: !recording }),
+      async () => {
+        if (kind === 'neutral') await call('calibrate_neutral');
+        else if (kind === 'reset') {
+          await call('calibrate_reset');
+          setRecording(false);
+        } else {
+          await call('set_calibration_recording', { enabled: !recording });
+          setRecording(!recording);
+        }
+      },
       kind === 'neutral'
         ? 'ニュートラルを取得しました'
         : kind === 'reset'
@@ -381,8 +437,10 @@ function App() {
       await pendingUpdate.downloadAndInstall();
       await relaunch();
     }, '更新インストーラーを起動しました');
-  const setField = <K extends keyof Settings>(key: K, value: Settings[K]) =>
-    void save({ ...settings, [key]: value });
+  const setField = <K extends keyof Settings>(key: K, value: Settings[K]) => {
+    const next = { ...settingsRef.current, [key]: value };
+    void save(next, true);
+  };
   const nav = [
     ['概要', Activity],
     ['表情調整', SlidersHorizontal],
@@ -482,6 +540,64 @@ function App() {
         </nav>
         <span className="version">v1.0.0</span>
       </header>
+      {(error ||
+        status.settings_error ||
+        status.avatar_change_error ||
+        status.rtsp_error ||
+        status.livelink_error ||
+        status.osc_error ||
+        status.send_error) && (
+        <section className="error-area" aria-live="polite">
+          {error && (
+            <div>
+              <strong>{error.title}</strong>
+              <p>{error.cause}</p>
+              <p>{error.action}</p>
+              <button onClick={() => setError(null)}>閉じる</button>
+            </div>
+          )}
+          {status.settings_error && (
+            <div>
+              <strong>設定ファイルを読み込めませんでした</strong>
+              <p>{status.settings_error}</p>
+              <p>退避した設定ファイルを確認し、設定を保存し直してください。</p>
+            </div>
+          )}
+          {status.avatar_change_error && (
+            <div>
+              <strong>アバター変更を即時検出できません</strong>
+              <p>
+                UDP
+                9001を別のアプリが使用中です。10秒ごとのOSCQuery再検出は継続しています。
+              </p>
+            </div>
+          )}
+          {status.rtsp_error && (
+            <div>
+              <strong>RTSP映像を取得できません</strong>
+              <p>{status.rtsp_error}</p>
+            </div>
+          )}
+          {status.livelink_error && (
+            <div>
+              <strong>Live Link受信エラー</strong>
+              <p>{status.livelink_error}</p>
+            </div>
+          )}
+          {status.osc_error && (
+            <div>
+              <strong>VRChat OSCに応答がありません</strong>
+              <p>{status.osc_error}</p>
+            </div>
+          )}
+          {status.send_error && (
+            <div>
+              <strong>OSC送信に失敗しました</strong>
+              <p>{status.send_error}</p>
+            </div>
+          )}
+        </section>
+      )}
       {page === '概要' && (
         <>
           <section className="status-strip">
@@ -496,79 +612,20 @@ function App() {
             {connection(
               'Live Link Face',
               status.livelink_running,
-              status.livelink_running
-                ? `${status.livelink_fps.toFixed(0)}fps受信中`
-                : status.livelink_state,
+              liveLinkSummary(status),
               Wifi,
             )}
             {connection(
               'VRChat OSC',
               status.osc_available,
               status.osc_available
-                ? `${status.sending_parameter_count}件送信中`
-                : '未検出',
+                ? `${status.supported_parameter_count}件対応`
+                : status.detected_parameter_count > 0
+                  ? '対応パラメータなし'
+                  : '未検出',
               Activity,
             )}
           </section>
-          {(error ||
-            status.rtsp_error ||
-            status.livelink_error ||
-            status.send_error ||
-            status.osc_error) && (
-            <section className="error-area" aria-live="polite">
-              {error && (
-                <div>
-                  <strong>{error.title}</strong>
-                  <p>{error.cause}</p>
-                  <p>{error.action}</p>
-                  <button
-                    aria-label="エラーを閉じる"
-                    onClick={() => setError(null)}
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              )}
-              {status.rtsp_error && (
-                <div>
-                  <strong>
-                    {status.rtsp_error === 'VirtualCamInUse'
-                      ? '仮想カメラを使用中です'
-                      : status.rtsp_error === 'VirtualCamNotRegistered'
-                        ? '仮想カメラが見つかりません'
-                        : 'RTSP映像を取得できません'}
-                  </strong>
-                  <p>接続状態と設定を確認してから再試行してください。</p>
-                </div>
-              )}
-              {status.livelink_error && (
-                <div>
-                  <strong>
-                    {status.livelink_error === 'LiveLinkNoData'
-                      ? 'Live Linkデータを受信していません'
-                      : 'Live Linkポートを使用できません'}
-                  </strong>
-                  <p>
-                    iPhoneとPCのネットワーク、送信先IPとポートを確認してください。
-                  </p>
-                </div>
-              )}
-              {status.osc_error && (
-                <div>
-                  <strong>VRChat OSCに応答がありません</strong>
-                  <p>
-                    VRChatのOSCを有効にしてアバターを読み込み、再検出してください。
-                  </p>
-                </div>
-              )}
-              {status.send_error && (
-                <div>
-                  <strong>OSC送信に失敗しました</strong>
-                  <p>VRChatのOSC設定と送信先ポートを確認してください。</p>
-                </div>
-              )}
-            </section>
-          )}
           <section className="dashboard">
             <article className="panel camera-panel">
               <div className="panel-head">
@@ -582,6 +639,7 @@ function App() {
                 <label className="field">
                   RTSP URL
                   <input
+                    type="password"
                     value={settings.rtsp_url}
                     placeholder="rtsp://192.168.1.10:8554/live"
                     onChange={(e) => setField('rtsp_url', e.target.value)}
@@ -673,7 +731,7 @@ function App() {
                 <div>
                   <span>検出パラメータ</span>
                   <strong>
-                    {parameters}
+                    {status.detected_parameter_count}
                     <small>件</small>
                   </strong>
                 </div>
@@ -688,7 +746,10 @@ function App() {
                   onClick={() =>
                     action(async () => {
                       const count = await call<number>('refresh_oscquery');
-                      setParameters(count);
+                      if (count === 0)
+                        throw new Error(
+                          'OSCQueryからアバターパラメータを取得できません。',
+                        );
                     }, 'OSCQueryを再検出しました')
                   }
                   disabled={busy}
@@ -697,6 +758,14 @@ function App() {
                   OSCQuery再検出
                 </button>
               </div>
+              {status.detected_parameter_count > 0 &&
+                status.supported_parameter_count === 0 && (
+                  <p className="notice">
+                    このアバターに対応するUnified
+                    Expressionsパラメータがありません。VRCFT
+                    v2対応アバターを読み込んでください。
+                  </p>
+                )}
               <div className="calibration">
                 <h2>キャリブレーション</h2>
                 <p>
@@ -794,6 +863,7 @@ function App() {
             <label className="field">
               既定URL
               <input
+                type="password"
                 value={settings.rtsp_url}
                 onChange={(e) => setField('rtsp_url', e.target.value)}
               />
@@ -877,6 +947,7 @@ function App() {
               <label className="field">
                 RTSP URL
                 <input
+                  type="password"
                   value={settings.rtsp_url}
                   placeholder="rtsp://192.168.1.10:8554/live"
                   onChange={(e) => setField('rtsp_url', e.target.value)}
@@ -914,15 +985,6 @@ function App() {
           >
             セットアップを完了して概要へ
           </button>
-        </section>
-      )}
-      {error && page !== '概要' && (
-        <section className="error-area" aria-live="polite">
-          <div>
-            <strong>{error.title}</strong>
-            <p>{error.cause}</p>
-            <p>{error.action}</p>
-          </div>
         </section>
       )}
       {message && (

@@ -1,0 +1,564 @@
+Rust: adler2 2.0.1 — 0BSD OR MIT OR Apache-2.0; license documents copied: 3
+Rust: adler32furious 0.1.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: aho-corasick 1.1.5 — Unlicense OR MIT; license documents copied: 2
+Rust: android_system_properties 0.1.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: anyhow 1.0.105 — MIT OR Apache-2.0; license documents copied: 2
+Rust: async-channel 2.5.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: atk 0.19.0 — MIT; license documents copied: 1
+Rust: atk-sys 0.19.0 — MIT; license documents copied: 1
+Rust: atomic-waker 1.1.2 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: autocfg 1.5.2 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: base64 0.21.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: base64 0.22.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: base64 0.23.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: bit-set 0.11.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: bit-vec 0.10.2 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: bitflags 1.3.2 — MIT/Apache-2.0; license documents copied: 2
+Rust: bitflags 2.13.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: block-buffer 0.10.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: block-buffer 0.12.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: block2 0.6.2 — MIT; license documents copied: 0
+Rust: bumpalo 3.20.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: bytemuck 1.25.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: byteorder 1.5.1 — Unlicense OR MIT; license documents copied: 2
+Rust: byteorder-lite 0.1.0 — Unlicense OR MIT; license documents copied: 1
+Rust: bytes 1.12.2 — MIT; license documents copied: 1
+Rust: cairo-rs 0.22.11 — MIT; license documents copied: 1
+Rust: cairo-sys-rs 0.22.9 — MIT; license documents copied: 1
+Rust: camino 1.2.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cargo-platform 0.3.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cargo_metadata 0.23.1 — MIT; license documents copied: 1
+Rust: cargo_toml 1.0.1 — Apache-2.0 OR MIT; license documents copied: 1
+Rust: cc 1.16.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cesu8 1.1.0 — Apache-2.0/MIT; license documents copied: 0
+Rust: cfb 0.14.0 — MIT; license documents copied: 1
+Rust: cfg-expr 0.20.11 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cfg-if 1.0.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cfg_aliases 0.2.2 — MIT; license documents copied: 2
+Rust: chacha20 0.10.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: combine 4.6.10 — MIT; license documents copied: 1
+Rust: concurrent-queue 2.5.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: const-oid 0.10.3 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: constant_time_eq 0.6.2 — CC0-1.0 OR MIT-0 OR Apache-2.0; license documents copied: 3
+Rust: cookie 0.18.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: core-foundation 0.10.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: core-foundation-sys 0.8.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cpufeatures 0.2.17 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cpufeatures 0.3.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: crc32fast 1.5.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: crossbeam-channel 0.5.17 — MIT OR Apache-2.0; license documents copied: 3
+Rust: crossbeam-utils 0.8.23 — MIT OR Apache-2.0; license documents copied: 2
+Rust: crypto-common 0.1.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: crypto-common 0.2.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: cssparser 0.38.0 — MPL-2.0; license documents copied: 1
+Rust: cssparser-macros 0.7.1 — MPL-2.0; license documents copied: 1
+Rust: ctor 1.0.15 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: darling 0.24.1 — MIT; license documents copied: 1
+Rust: darling_core 0.24.1 — MIT; license documents copied: 1
+Rust: darling_macro 0.24.1 — MIT; license documents copied: 1
+Rust: deranged 0.5.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: derive_more 2.1.1 — MIT; license documents copied: 1
+Rust: derive_more-impl 2.1.1 — MIT; license documents copied: 1
+Rust: digest 0.10.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: digest 0.11.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: directories 5.0.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dirs 7.0.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dirs-sys 0.4.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dirs-sys 0.5.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dispatch2 0.3.1 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: displaydoc 0.2.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dlopen2 0.8.2 — MIT; license documents copied: 0
+Rust: dlopen2_derive 0.4.3 — MIT; license documents copied: 0
+Rust: dom_query 0.30.1 — MIT; license documents copied: 1
+Rust: dpi 0.1.2 — Apache-2.0 AND MIT; license documents copied: 2
+Rust: dtoa 1.0.11 — MIT OR Apache-2.0; license documents copied: 2
+Rust: dtoa-short 0.3.5 — MPL-2.0; license documents copied: 1
+Rust: dunce 1.0.5 — CC0-1.0 OR MIT-0 OR Apache-2.0; license documents copied: 1
+Rust: dyn-clone 1.0.20 — MIT OR Apache-2.0; license documents copied: 2
+Rust: embed-resource 3.0.12 — MIT; license documents copied: 1
+Rust: embed_plist 1.2.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: equivalent 1.0.3 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: erased-serde 0.4.12 — MIT OR Apache-2.0; license documents copied: 2
+Rust: errno 0.3.15 — MIT OR Apache-2.0; license documents copied: 2
+Rust: event-listener 5.4.2 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: event-listener-strategy 0.5.4 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: fastrand 2.5.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: fdeflate 0.3.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: field-offset 0.3.8 — MIT OR Apache-2.0; license documents copied: 2
+Rust: filetime 0.2.30 — MIT/Apache-2.0; license documents copied: 2
+Rust: find-msvc-tools 0.1.18 — MIT OR Apache-2.0; license documents copied: 2
+Rust: flate2 1.2.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: flume 0.11.1 — Apache-2.0/MIT; license documents copied: 2
+Rust: fnv 1.0.7 — Apache-2.0 / MIT; license documents copied: 2
+Rust: foldhash 0.2.0 — Zlib; license documents copied: 1
+Rust: form_urlencoded 1.2.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-channel 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-core 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-executor 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-io 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-macro 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-sink 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-task 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: futures-util 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: gdk 0.19.0 — MIT; license documents copied: 1
+Rust: gdk-pixbuf 0.22.11 — MIT; license documents copied: 1
+Rust: gdk-pixbuf-sys 0.22.9 — MIT; license documents copied: 1
+Rust: gdk-sys 0.19.0 — MIT; license documents copied: 1
+Rust: gdkwayland-sys 0.19.0 — MIT; license documents copied: 1
+Rust: generic-array 0.14.7 — MIT; license documents copied: 1
+Rust: getrandom 0.2.17 — MIT OR Apache-2.0; license documents copied: 2
+Rust: getrandom 0.3.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: getrandom 0.4.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: gio 0.22.11 — MIT; license documents copied: 1
+Rust: gio-sys 0.22.11 — MIT; license documents copied: 1
+Rust: glib 0.22.11 — MIT; license documents copied: 1
+Rust: glib-macros 0.22.11 — MIT; license documents copied: 1
+Rust: glib-sys 0.22.11 — MIT; license documents copied: 1
+Rust: glob 0.3.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: gobject-sys 0.22.9 — MIT; license documents copied: 1
+Rust: gtk 0.19.0 — MIT; license documents copied: 1
+Rust: gtk-sys 0.19.0 — MIT; license documents copied: 1
+Rust: gtk3-macros 0.19.0 — MIT; license documents copied: 1
+Rust: hashbrown 0.12.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: hashbrown 0.17.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: heck 0.5.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: hex 0.4.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: html5ever 0.40.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: http 1.6.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: http-body 1.1.0 — MIT; license documents copied: 1
+Rust: http-body-util 0.1.5 — MIT; license documents copied: 1
+Rust: httparse 1.10.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: hybrid-array 0.4.16 — MIT OR Apache-2.0; license documents copied: 2
+Rust: hyper 1.13.1 — MIT; license documents copied: 1
+Rust: hyper-rustls 0.27.11 — Apache-2.0 OR ISC OR MIT; license documents copied: 3
+Rust: hyper-util 0.1.23 — MIT; license documents copied: 1
+Rust: ico 0.6.0 — MIT; license documents copied: 1
+Rust: icu_collections 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_locale_core 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_normalizer 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_normalizer_data 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_properties 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_properties_data 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: icu_provider 2.4.0 — Unicode-3.0; license documents copied: 1
+Rust: ident_case 1.0.1 — MIT/Apache-2.0; license documents copied: 1
+Rust: idna 1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: idna_adapter 1.2.2 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: if-addrs 0.13.4 — MIT OR BSD-3-Clause; license documents copied: 2
+Rust: image 0.25.10 — MIT OR Apache-2.0; license documents copied: 2
+Rust: indexmap 1.9.3 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: indexmap 2.15.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: infer 0.22.0 — MIT; license documents copied: 1
+Rust: ipnet 2.12.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: itoa 1.0.19 — MIT OR Apache-2.0; license documents copied: 2
+Rust: javascriptcore-rs 2.1.0 — MIT; license documents copied: 1
+Rust: javascriptcore-rs-sys 2.1.0 — MIT; license documents copied: 1
+Rust: jni 0.21.1 — MIT/Apache-2.0; license documents copied: 2
+Rust: jni 0.22.5 — MIT OR Apache-2.0; license documents copied: 0
+Rust: jni-macros 0.22.5 — MIT OR Apache-2.0; license documents copied: 0
+Rust: jni-sys 0.3.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: jni-sys 0.4.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: jni-sys-macros 0.4.1 — MIT OR Apache-2.0; license documents copied: 0
+Rust: js-sys 0.3.108 — MIT OR Apache-2.0; license documents copied: 2
+Rust: json-patch 5.0.0 — MIT/Apache-2.0; license documents copied: 2
+Rust: jsonptr 0.8.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: keyboard-types 0.8.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: lazy_static 1.5.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: libc 0.2.192 — MIT OR Apache-2.0; license documents copied: 2
+Rust: libredox 0.1.25 — MIT; license documents copied: 1
+Rust: link-section 0.19.5 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: linux-raw-sys 0.12.1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: litemap 0.8.3 — Unicode-3.0; license documents copied: 1
+Rust: lock_api 0.4.14 — MIT OR Apache-2.0; license documents copied: 2
+Rust: log 0.4.35 — MIT OR Apache-2.0; license documents copied: 2
+Rust: lru-slab 0.1.3 — MIT OR Apache-2.0 OR Zlib; license documents copied: 3
+Rust: markup5ever 0.40.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: mdns-sd 0.11.5 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: memchr 2.8.4 — Unlicense OR MIT; license documents copied: 2
+Rust: memoffset 0.9.1 — MIT; license documents copied: 1
+Rust: mime 0.3.18 — MIT OR Apache-2.0; license documents copied: 2
+Rust: minimal-lexical 0.2.1 — MIT/Apache-2.0; license documents copied: 3
+Rust: minisign-verify 0.3.2 — MIT; license documents copied: 1
+Rust: miniz_oxide 0.8.9 — MIT OR Zlib OR Apache-2.0; license documents copied: 4
+Rust: miniz_oxide 0.9.1 — MIT OR Zlib OR Apache-2.0; license documents copied: 4
+Rust: mio 1.2.6 — MIT; license documents copied: 1
+Rust: moxcms 0.8.2 — BSD-3-Clause OR Apache-2.0; license documents copied: 2
+Rust: muda 0.22.3 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: ndk 0.9.0 — MIT OR Apache-2.0; license documents copied: 0
+Rust: ndk-context 0.1.1 — MIT OR Apache-2.0; license documents copied: 0
+Rust: ndk-sys 0.6.0+11769913 — MIT OR Apache-2.0; license documents copied: 0
+Rust: new_debug_unreachable 1.0.6 — MIT; license documents copied: 1
+Rust: nix 0.27.1 — MIT; license documents copied: 1
+Rust: nix 0.32.0 — MIT; license documents copied: 1
+Rust: nom 7.1.3 — MIT; license documents copied: 1
+Rust: num-conv 0.2.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: num-traits 0.2.19 — MIT OR Apache-2.0; license documents copied: 2
+Rust: num_enum 0.7.7 — BSD-3-Clause OR MIT OR Apache-2.0; license documents copied: 3
+Rust: num_enum_derive 0.7.7 — BSD-3-Clause OR MIT OR Apache-2.0; license documents copied: 3
+Rust: objc2 0.6.5 — MIT; license documents copied: 0
+Rust: objc2-app-kit 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-cloud-kit 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-data 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-foundation 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-graphics 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-image 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-location 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-text 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-core-video 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-encode 4.1.0 — MIT; license documents copied: 0
+Rust: objc2-exception-helper 0.1.1 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-foundation 0.3.2 — MIT; license documents copied: 0
+Rust: objc2-io-surface 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-osa-kit 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-quartz-core 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-ui-kit 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-user-notifications 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: objc2-web-kit 0.3.2 — Zlib OR Apache-2.0 OR MIT; license documents copied: 0
+Rust: once_cell 1.21.4 — MIT OR Apache-2.0; license documents copied: 2
+Rust: openssl-probe 0.2.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: option-ext 0.2.0 — MPL-2.0; license documents copied: 1
+Rust: osakit 0.3.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: pango 0.22.9 — MIT; license documents copied: 1
+Rust: pango-sys 0.22.11 — MIT; license documents copied: 1
+Rust: parking 2.2.1 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: parking_lot 0.12.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: parking_lot_core 0.9.12 — MIT OR Apache-2.0; license documents copied: 2
+Rust: percent-encoding 2.3.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: phf 0.14.0 — MIT; license documents copied: 1
+Rust: phf_codegen 0.14.0 — MIT; license documents copied: 1
+Rust: phf_generator 0.14.0 — MIT; license documents copied: 1
+Rust: phf_macros 0.14.0 — MIT; license documents copied: 1
+Rust: phf_shared 0.14.0 — MIT; license documents copied: 1
+Rust: pin-project-lite 0.2.19 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: pkg-config 0.3.34 — MIT OR Apache-2.0; license documents copied: 2
+Rust: plist 1.11.1 — MIT; license documents copied: 0
+Rust: png 0.18.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: polling 2.8.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: potential_utf 0.1.6 — Unicode-3.0; license documents copied: 1
+Rust: powerfmt 0.2.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: precomputed-hash 0.1.1 — MIT; license documents copied: 1
+Rust: proc-macro-crate 3.5.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: proc-macro2 1.0.113 — MIT OR Apache-2.0; license documents copied: 2
+Rust: pxfm 0.2.5 — BSD-3-Clause OR Apache-2.0; license documents copied: 2
+Rust: quick-xml 0.43.0 — MIT; license documents copied: 1
+Rust: quinn 0.11.12 — MIT OR Apache-2.0; license documents copied: 2
+Rust: quinn-proto 0.11.19 — MIT OR Apache-2.0; license documents copied: 2
+Rust: quinn-udp 0.5.16 — MIT OR Apache-2.0; license documents copied: 2
+Rust: quote 1.0.47 — MIT OR Apache-2.0; license documents copied: 2
+Rust: r-efi 5.3.0 — MIT OR Apache-2.0 OR LGPL-2.1-or-later; license documents copied: 0
+Rust: r-efi 7.2.0 — MIT OR Apache-2.0 OR LGPL-2.1-or-later; license documents copied: 0
+Rust: rand 0.10.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: rand_core 0.10.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: rand_pcg 0.10.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: raw-window-handle 0.6.2 — MIT OR Apache-2.0 OR Zlib; license documents copied: 3
+Rust: redox_syscall 0.5.18 — MIT; license documents copied: 1
+Rust: redox_users 0.4.6 — MIT; license documents copied: 1
+Rust: redox_users 0.5.3 — MIT; license documents copied: 1
+Rust: regex 1.13.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: regex-automata 0.4.19 — MIT OR Apache-2.0; license documents copied: 2
+Rust: regex-syntax 0.8.12 — MIT OR Apache-2.0; license documents copied: 2
+Rust: reqwest 0.12.28 — MIT OR Apache-2.0; license documents copied: 2
+Rust: reqwest 0.13.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: ring 0.17.14 — Apache-2.0 AND ISC; license documents copied: 3
+Rust: rosc 0.10.1 — MIT/Apache-2.0; license documents copied: 2
+Rust: rustc-hash 2.1.5 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: rustc_version 0.4.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: rustix 1.1.7 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: rustls 0.23.49 — Apache-2.0 OR ISC OR MIT; license documents copied: 3
+Rust: rustls-native-certs 0.8.5 — Apache-2.0 OR ISC OR MIT; license documents copied: 4
+Rust: rustls-pki-types 1.16.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: rustls-platform-verifier 0.7.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: rustls-platform-verifier-android 0.2.0 — MIT OR Apache-2.0; license documents copied: 0
+Rust: rustls-webpki 0.103.17 — ISC; license documents copied: 1
+Rust: rustversion 1.0.23 — MIT OR Apache-2.0; license documents copied: 2
+Rust: ryu 1.0.23 — Apache-2.0 OR BSL-1.0; license documents copied: 2
+Rust: same-file 1.0.6 — Unlicense/MIT; license documents copied: 2
+Rust: schannel 0.1.31 — MIT; license documents copied: 1
+Rust: schemars 0.8.22 — MIT; license documents copied: 1
+Rust: schemars_derive 0.8.22 — MIT; license documents copied: 1
+Rust: scopeguard 1.2.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: security-framework 3.7.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: security-framework-sys 2.17.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: selectors 0.41.0 — MPL-2.0; license documents copied: 0
+Rust: semver 1.0.28 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde 1.0.230 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde-untagged 0.1.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_core 1.0.230 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_derive 1.0.230 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_derive_internals 0.29.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_json 1.0.157 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_repr 0.1.21 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_spanned 1.1.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_urlencoded 0.7.1 — MIT/Apache-2.0; license documents copied: 2
+Rust: serde_with 3.25.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serde_with_macros 3.25.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serialize-to-javascript 0.1.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: serialize-to-javascript-impl 0.1.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: servo_arc 0.5.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: sha2 0.10.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: sha2 0.11.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: shlex 2.0.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: simd-adler32 0.3.10 — MIT; license documents copied: 1
+Rust: simd_cesu8 1.2.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: simdutf8 0.1.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: siphasher 1.0.6 — MIT OR Apache-2.0; license documents copied: 3
+Rust: sirocco 0.4.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: slab 0.4.12 — MIT; license documents copied: 1
+Rust: smallvec 1.16.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: socket2 0.5.10 — MIT OR Apache-2.0; license documents copied: 2
+Rust: socket2 0.6.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: soup3 0.9.0 — MIT; license documents copied: 1
+Rust: soup3-sys 0.9.0 — MIT; license documents copied: 1
+Rust: spin 0.9.9 — MIT; license documents copied: 1
+Rust: stable_deref_trait 1.2.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: static_vcruntime 3.0.0 — MIT OR Apache-2.0 OR Zlib; license documents copied: 4
+Rust: string_cache 0.11.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: string_cache_codegen 0.11.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: strsim 0.11.1 — MIT; license documents copied: 1
+Rust: subtle 2.6.1 — BSD-3-Clause; license documents copied: 1
+Rust: swift-rs 1.0.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: syn 2.0.119 — MIT OR Apache-2.0; license documents copied: 2
+Rust: syn 3.0.12 — MIT OR Apache-2.0; license documents copied: 2
+Rust: sync_wrapper 1.0.3 — Apache-2.0; license documents copied: 1
+Rust: synstructure 0.14.0 — MIT; license documents copied: 1
+Rust: system-configuration 0.8.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: system-configuration-sys 0.6.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: system-deps 7.0.8 — MIT OR Apache-2.0; license documents copied: 2
+Rust: system-deps 9.0.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: tao 0.38.1 — Apache-2.0; license documents copied: 2
+Rust: tao-macros 0.1.4 — MIT OR Apache-2.0; license documents copied: 3
+Rust: tar 0.4.47 — MIT OR Apache-2.0; license documents copied: 2
+Rust: target-lexicon 0.13.5 — Apache-2.0 WITH LLVM-exception; license documents copied: 1
+Rust: tauri 2.13.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-build 2.8.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-codegen 2.8.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-macros 2.8.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-plugin 2.8.1 — Apache-2.0 OR MIT; license documents copied: 0
+Rust: tauri-plugin-process 2.4.0 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: tauri-plugin-updater 2.14.1 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: tauri-runtime 2.13.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-runtime-wry 2.14.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-utils 2.11.1 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: tauri-winres 0.3.7 — MIT; license documents copied: 1
+Rust: tempfile 3.27.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: tendril 0.5.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: thiserror 1.0.69 — MIT OR Apache-2.0; license documents copied: 2
+Rust: thiserror 2.0.27 — MIT OR Apache-2.0; license documents copied: 2
+Rust: thiserror-impl 1.0.69 — MIT OR Apache-2.0; license documents copied: 2
+Rust: thiserror-impl 2.0.27 — MIT OR Apache-2.0; license documents copied: 2
+Rust: time 0.3.55 — MIT OR Apache-2.0; license documents copied: 2
+Rust: time-core 0.1.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: time-macros 0.2.32 — MIT OR Apache-2.0; license documents copied: 2
+Rust: tinystr 0.8.5 — Unicode-3.0; license documents copied: 1
+Rust: tinyvec 1.13.3 — Zlib OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: tokio 1.55.1 — MIT; license documents copied: 1
+Rust: tokio-rustls 0.26.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: tokio-util 0.7.20 — MIT; license documents copied: 1
+Rust: toml 1.2.3+spec-1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: toml_datetime 1.1.3+spec-1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: toml_edit 0.25.22+spec-1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: toml_parser 1.1.7+spec-1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: toml_writer 1.2.0+spec-1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: tower 0.5.3 — MIT; license documents copied: 1
+Rust: tower-http 0.6.11 — MIT; license documents copied: 1
+Rust: tower-http 0.7.1 — MIT; license documents copied: 1
+Rust: tower-layer 0.3.3 — MIT; license documents copied: 1
+Rust: tower-service 0.3.3 — MIT; license documents copied: 1
+Rust: tracing 0.1.45 — MIT; license documents copied: 1
+Rust: tracing-core 0.1.37 — MIT; license documents copied: 1
+Rust: try-lock 0.2.5 — MIT; license documents copied: 1
+Rust: typed-path 0.13.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: typeid 1.0.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: typenum 1.20.1 — MIT OR Apache-2.0; license documents copied: 3
+Rust: unicode-ident 1.0.27 — (MIT OR Apache-2.0) AND Unicode-3.0; license documents copied: 3
+Rust: unicode-segmentation 1.14.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: untrusted 0.9.0 — ISC; license documents copied: 1
+Rust: url 2.5.9 — MIT OR Apache-2.0; license documents copied: 2
+Rust: urlpattern 0.6.0 — MIT; license documents copied: 1
+Rust: utf8_iter 1.1.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: utf_types 1.0.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: uuid 1.30.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: version-compare 0.2.2 — MIT; license documents copied: 1
+Rust: version_check 0.9.5 — MIT/Apache-2.0; license documents copied: 2
+Rust: virtualcam 0.1.1 — Apache-2.0; license documents copied: 1
+Rust: vswhom 0.1.0 — MIT; license documents copied: 1
+Rust: vswhom-sys 0.1.3 — MIT; license documents copied: 1
+Rust: walkdir 2.5.1 — Unlicense/MIT; license documents copied: 2
+Rust: want 0.3.2 — MIT; license documents copied: 1
+Rust: wasi 0.11.1+wasi-snapshot-preview1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: wasip2 1.0.4+wasi-0.2.12 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: wasm-bindgen 0.2.131 — MIT OR Apache-2.0; license documents copied: 2
+Rust: wasm-bindgen-futures 0.4.81 — MIT OR Apache-2.0; license documents copied: 2
+Rust: wasm-bindgen-macro 0.2.131 — MIT OR Apache-2.0; license documents copied: 2
+Rust: wasm-bindgen-macro-support 0.2.131 — MIT OR Apache-2.0; license documents copied: 2
+Rust: wasm-bindgen-shared 0.2.131 — MIT OR Apache-2.0; license documents copied: 2
+Rust: wasm-streams 0.5.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: web-sys 0.3.108 — MIT OR Apache-2.0; license documents copied: 2
+Rust: web-time 1.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: web_atoms 0.3.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: webkit2gtk 3.1.0 — MIT; license documents copied: 1
+Rust: webkit2gtk-sys 3.1.0 — MIT; license documents copied: 1
+Rust: webpki-root-certs 1.0.12 — CDLA-Permissive-2.0; license documents copied: 1
+Rust: webpki-roots 1.0.12 — CDLA-Permissive-2.0; license documents copied: 1
+Rust: webview2-com 0.39.1 — MIT; license documents copied: 0
+Rust: webview2-com-macros 0.8.1 — MIT; license documents copied: 0
+Rust: webview2-com-sys 0.39.1 — MIT; license documents copied: 0
+Rust: winapi 0.3.9 — MIT/Apache-2.0; license documents copied: 2
+Rust: winapi-i686-pc-windows-gnu 0.4.0 — MIT/Apache-2.0; license documents copied: 0
+Rust: winapi-util 0.1.11 — Unlicense OR MIT; license documents copied: 2
+Rust: winapi-x86_64-pc-windows-gnu 0.4.0 — MIT/Apache-2.0; license documents copied: 0
+Rust: window-vibrancy 0.8.1 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: windows 0.58.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows 0.62.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-collections 0.3.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-core 0.58.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-core 0.62.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-future 0.3.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-implement 0.58.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-implement 0.60.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-interface 0.58.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-interface 0.59.3 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-link 0.100.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-link 0.101.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-link 0.2.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-numerics 0.3.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-registry 0.101.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-result 0.101.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-result 0.2.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-result 0.4.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-strings 0.1.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-strings 0.101.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-strings 0.5.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.101.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.45.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.48.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.52.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.59.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-sys 0.61.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-targets 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-targets 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-targets 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-threading 0.2.1 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows-version 0.1.7 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_gnullvm 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_gnullvm 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_gnullvm 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_msvc 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_msvc 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_aarch64_msvc 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_gnu 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_gnu 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_gnu 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_gnullvm 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_msvc 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_msvc 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_i686_msvc 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnu 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnu 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnu 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnullvm 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnullvm 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_gnullvm 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_msvc 0.42.2 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_msvc 0.48.5 — MIT OR Apache-2.0; license documents copied: 2
+Rust: windows_x86_64_msvc 0.52.6 — MIT OR Apache-2.0; license documents copied: 2
+Rust: winnow 1.0.5 — MIT; license documents copied: 1
+Rust: winreg 0.52.0 — MIT; license documents copied: 1
+Rust: winreg 0.56.0 — MIT; license documents copied: 1
+Rust: wit-bindgen 0.57.1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; license documents copied: 3
+Rust: writeable 0.6.4 — Unicode-3.0; license documents copied: 1
+Rust: wry 0.58.3 — Apache-2.0 OR MIT; license documents copied: 3
+Rust: xattr 1.7.0 — MIT OR Apache-2.0; license documents copied: 2
+Rust: yoke 0.8.4 — Unicode-3.0; license documents copied: 1
+Rust: yoke-derive 0.8.4 — Unicode-3.0; license documents copied: 1
+Rust: zerofrom 0.1.8 — Unicode-3.0; license documents copied: 1
+Rust: zerofrom-derive 0.1.8 — Unicode-3.0; license documents copied: 1
+Rust: zeroize 1.9.2 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: zeroize_derive 1.5.0 — Apache-2.0 OR MIT; license documents copied: 2
+Rust: zerotrie 0.2.5 — Unicode-3.0; license documents copied: 1
+Rust: zerovec 0.11.9 — Unicode-3.0; license documents copied: 1
+Rust: zerovec-derive 0.11.7 — Unicode-3.0; license documents copied: 1
+Rust: zip 9.10.1 — MIT; license documents copied: 1
+Rust: zlib-rs 0.6.10 — Zlib; license documents copied: 1
+Rust: zmij 1.0.23 — MIT; license documents copied: 1
+Rust: zune-core 0.5.6 — MIT OR Apache-2.0 OR Zlib; license documents copied: 3
+Rust: zune-jpeg 0.5.19 — MIT OR Apache-2.0 OR Zlib; license documents copied: 3
+Web: @babel/code-frame 7.29.20 — MIT; license documents copied: 1
+Web: @babel/compat-data 7.29.17 — MIT; license documents copied: 1
+Web: @babel/core 7.29.21 — MIT; license documents copied: 1
+Web: @babel/generator 7.29.21 — MIT; license documents copied: 1
+Web: @babel/helper-compilation-targets 7.29.17 — MIT; license documents copied: 1
+Web: @babel/helper-globals 7.29.17 — MIT; license documents copied: 1
+Web: @babel/helper-module-imports 7.29.17 — MIT; license documents copied: 1
+Web: @babel/helper-module-transforms 7.29.20 — MIT; license documents copied: 1
+Web: @babel/helper-plugin-utils 7.29.17 — MIT; license documents copied: 1
+Web: @babel/helper-string-parser 7.29.20 — MIT; license documents copied: 1
+Web: @babel/helper-validator-identifier 7.29.20 — MIT; license documents copied: 1
+Web: @babel/helper-validator-option 7.29.17 — MIT; license documents copied: 1
+Web: @babel/helpers 7.29.20 — MIT; license documents copied: 1
+Web: @babel/parser 7.29.21 — MIT; license documents copied: 1
+Web: @babel/plugin-transform-react-jsx-self 7.29.7 — MIT; license documents copied: 1
+Web: @babel/plugin-transform-react-jsx-source 7.29.7 — MIT; license documents copied: 1
+Web: @babel/template 7.29.17 — MIT; license documents copied: 1
+Web: @babel/traverse 7.29.20 — MIT; license documents copied: 1
+Web: @babel/types 7.29.20 — MIT; license documents copied: 1
+Web: @esbuild/linux-x64 0.25.12 — MIT; license documents copied: 0
+Web: @fontsource/biz-udpgothic 6.0.1 — OFL-1.1; license documents copied: 1
+Web: @jridgewell/gen-mapping 0.3.13 — MIT; license documents copied: 1
+Web: @jridgewell/remapping 2.3.5 — MIT; license documents copied: 1
+Web: @jridgewell/resolve-uri 3.1.3 — MIT; license documents copied: 1
+Web: @jridgewell/sourcemap-codec 1.6.0 — MIT; license documents copied: 1
+Web: @jridgewell/trace-mapping 0.3.31 — MIT; license documents copied: 1
+Web: @rolldown/pluginutils 1.0.0-beta.27 — MIT; license documents copied: 1
+Web: @rolldown/pluginutils 1.1.2 — MIT; license documents copied: 1
+Web: @rollup/rollup-linux-x64-gnu 4.71.1 — MIT; license documents copied: 1
+Web: @rollup/rollup-linux-x64-musl 4.71.1 — MIT; license documents copied: 1
+Web: @tauri-apps/api 2.13.0 — Apache-2.0 OR MIT; license documents copied: 2
+Web: @tauri-apps/cli 2.13.1 — Apache-2.0 OR MIT; license documents copied: 2
+Web: @tauri-apps/cli-linux-x64-gnu 2.13.1 — Apache-2.0 OR MIT; license documents copied: 0
+Web: @tauri-apps/cli-linux-x64-musl 2.13.1 — Apache-2.0 OR MIT; license documents copied: 0
+Web: @tauri-apps/plugin-process 2.4.0 — MIT OR Apache-2.0; license documents copied: 1
+Web: @tauri-apps/plugin-updater 2.14.1 — MIT OR Apache-2.0; license documents copied: 1
+Web: @types/babel__core 7.20.5 — MIT; license documents copied: 1
+Web: @types/babel__generator 7.27.1 — MIT; license documents copied: 1
+Web: @types/babel__template 7.4.4 — MIT; license documents copied: 1
+Web: @types/babel__traverse 7.28.0 — MIT; license documents copied: 1
+Web: @types/estree 1.0.11 — MIT; license documents copied: 1
+Web: @types/react 19.3.4 — MIT; license documents copied: 1
+Web: @types/react-dom 19.3.0 — MIT; license documents copied: 1
+Web: @vitejs/plugin-react 4.7.0 — MIT; license documents copied: 1
+Web: @vitejs/plugin-react 6.4.0 — MIT; license documents copied: 1
+Web: baseline-browser-mapping 2.11.46 — Apache-2.0; license documents copied: 1
+Web: browserslist 4.30.0 — MIT; license documents copied: 1
+Web: caniuse-lite 1.0.30001835 — CC-BY-4.0; license documents copied: 1
+Web: convert-source-map 2.0.0 — MIT; license documents copied: 1
+Web: csstype 3.2.4 — MIT; license documents copied: 1
+Web: debug 4.4.3 — MIT; license documents copied: 1
+Web: electron-to-chromium 1.5.516 — ISC; license documents copied: 1
+Web: esbuild 0.25.12 — MIT; license documents copied: 1
+Web: escalade 3.2.0 — MIT; license documents copied: 1
+Web: fdir 6.5.0 — MIT; license documents copied: 1
+Web: gensync 1.0.0-beta.2 — MIT; license documents copied: 1
+Web: js-tokens 4.0.0 — MIT; license documents copied: 1
+Web: jsesc 3.1.0 — MIT; license documents copied: 1
+Web: json5 2.2.3 — MIT; license documents copied: 1
+Web: lru-cache 5.1.1 — ISC; license documents copied: 1
+Web: lucide-react 1.97.0 — ISC; license documents copied: 1
+Web: ms 2.1.3 — MIT; license documents copied: 1
+Web: nanoid 3.3.20 — MIT; license documents copied: 1
+Web: node-releases 2.0.71 — MIT; license documents copied: 1
+Web: picocolors 1.1.1 — ISC; license documents copied: 1
+Web: picomatch 4.0.7 — MIT; license documents copied: 1
+Web: postcss 8.5.35 — MIT; license documents copied: 1
+Web: prettier 3.10.3 — MIT; license documents copied: 1
+Web: react 19.3.1 — MIT; license documents copied: 1
+Web: react-dom 19.3.1 — MIT; license documents copied: 1
+Web: react-refresh 0.17.0 — MIT; license documents copied: 1
+Web: rollup 4.71.1 — MIT; license documents copied: 1
+Web: scheduler 0.28.0 — MIT; license documents copied: 1
+Web: semver 6.3.2 — ISC; license documents copied: 1
+Web: source-map-js 1.3.0 — BSD-3-Clause; license documents copied: 1
+Web: tinyglobby 0.2.17 — MIT; license documents copied: 1
+Web: typescript 5.9.3 — Apache-2.0; license documents copied: 1
+Web: update-browserslist-db 1.4.1 — MIT; license documents copied: 1
+Web: vite 6.4.6 — MIT; license documents copied: 1
+Web: yallist 3.1.1 — ISC; license documents copied: 1

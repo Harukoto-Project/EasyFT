@@ -21,13 +21,33 @@ pub struct RtspStatus {
 }
 
 #[cfg(windows)]
-struct ChildCleanup(std::process::Child);
+struct ChildCleanup {
+    child: std::process::Child,
+    workers: Vec<std::thread::JoinHandle<()>>,
+}
+
+#[cfg(windows)]
+impl ChildCleanup {
+    fn new(child: std::process::Child) -> Self {
+        Self {
+            child,
+            workers: Vec::new(),
+        }
+    }
+
+    fn join_workers(&mut self) {
+        for worker in self.workers.drain(..) {
+            let _ = worker.join();
+        }
+    }
+}
 
 #[cfg(windows)]
 impl Drop for ChildCleanup {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        self.join_workers();
     }
 }
 
@@ -143,14 +163,14 @@ pub fn run(
     .spawn()
     .map_err(|_| AppError::ffmpeg_not_found())?;
     let start = Instant::now();
-    let mut probe = ChildCleanup(probe);
+    let mut probe = ChildCleanup::new(probe);
     loop {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            let _ = probe.0.kill();
+            let _ = probe.child.kill();
             return Ok(());
         }
         if probe
-            .0
+            .child
             .try_wait()
             .map_err(|_| AppError::rtsp_connect_failed())?
             .is_some()
@@ -158,19 +178,19 @@ pub fn run(
             break;
         }
         if start.elapsed() >= Duration::from_secs(15) {
-            let _ = probe.0.kill();
+            let _ = probe.child.kill();
             return Err(AppError::rtsp_connect_failed());
         }
         thread::sleep(Duration::from_millis(50));
     }
     let mut output = String::new();
-    if let Some(mut stdout) = probe.0.stdout.take() {
+    if let Some(mut stdout) = probe.child.stdout.take() {
         stdout
             .read_to_string(&mut output)
             .map_err(|_| AppError::rtsp_connect_failed())?;
     }
     if !probe
-        .0
+        .child
         .wait()
         .map_err(|_| AppError::rtsp_connect_failed())?
         .success()
@@ -235,9 +255,17 @@ pub fn run(
     .creation_flags(CREATE_NO_WINDOW)
     .spawn()
     .map_err(|_| AppError::ffmpeg_not_found())?;
-    let mut child = ChildCleanup(child);
-    let mut stdout = child.0.stdout.take().ok_or_else(AppError::ffmpeg_crashed)?;
-    let stderr = child.0.stderr.take().ok_or_else(AppError::ffmpeg_crashed)?;
+    let mut child = ChildCleanup::new(child);
+    let mut stdout = child
+        .child
+        .stdout
+        .take()
+        .ok_or_else(AppError::ffmpeg_crashed)?;
+    let stderr = child
+        .child
+        .stderr
+        .take()
+        .ok_or_else(AppError::ffmpeg_crashed)?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     let error_reader = thread::spawn(move || {
         let mut recent = std::collections::VecDeque::with_capacity(32);
@@ -251,6 +279,7 @@ pub fn run(
         }
         let _ = tx.send(recent.into_iter().collect::<Vec<_>>().join("\n"));
     });
+    child.workers.push(error_reader);
     let mut camera: Option<Camera> = None;
     let mut count = 0u64;
     let mut fps_start = Instant::now();
@@ -259,17 +288,18 @@ pub fn run(
         .and_then(|v| v.checked_mul(3))
         .ok_or_else(AppError::rtsp_connect_failed)?;
     let (frame_tx, frame_rx) = std::sync::mpsc::sync_channel(1);
-    thread::spawn(move || loop {
+    let frame_reader = thread::spawn(move || loop {
         let mut data = vec![0u8; frame_size];
         if stdout.read_exact(&mut data).is_err() || frame_tx.send(data).is_err() {
             break;
         }
     });
+    child.workers.push(frame_reader);
     let mut frame = vec![0u8; frame_size];
     let mut last_frame = Instant::now();
     loop {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            let _ = child.0.kill();
+            let _ = child.child.kill();
             break;
         }
         match frame_rx.recv_timeout(Duration::from_millis(250)) {
@@ -283,10 +313,11 @@ pub fn run(
                 continue
             }
             Err(_) => {
+                drop(frame_rx);
+                let _ = child.child.kill();
+                let _ = child.child.wait();
+                child.join_workers();
                 let details = rx.try_recv().unwrap_or_default();
-                let _ = child.0.kill();
-                let _ = child.0.wait();
-                let _ = error_reader.join();
                 return Err(AppError::new(
                     "FfmpegCrashed",
                     "FFmpegが停止しました",
@@ -327,7 +358,7 @@ pub fn run(
             cam.sleep_until_next_frame();
         }
         count += 1;
-        if count.is_multiple_of(5) {
+        if count.is_multiple_of(15) {
             if let Ok(preview) = preview_data_url(&transformed, out_w as u32, out_h as u32) {
                 if let Ok(mut s) = status.lock() {
                     s.preview = Some(preview);
@@ -349,8 +380,9 @@ pub fn run(
         s.fps = 0.0;
         s.preview = None;
     }
-    let _ = child.0.wait();
-    let _ = error_reader.join();
+    drop(frame_rx);
+    let _ = child.child.wait();
+    child.join_workers();
     Ok(())
 }
 
@@ -369,10 +401,7 @@ mod tests {
             ("rotate_270", vec![4, 8, 3, 7, 2, 6, 1, 5]),
         ] {
             let (out, _, _) = transform_rgb(&input, 4, 2, rotation, false).unwrap_or_default();
-            assert_eq!(
-                out.chunks_exact(3).map(|p| p[0]).collect::<Vec<_>>(),
-                expected
-            );
+            assert_eq!(out.iter().step_by(3).copied().collect::<Vec<_>>(), expected);
         }
     }
     #[test]
@@ -380,7 +409,7 @@ mod tests {
         let input = [1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0];
         let (out, _, _) = transform_rgb(&input, 2, 2, "none", true).unwrap_or_default();
         assert_eq!(
-            out.chunks_exact(3).map(|p| p[0]).collect::<Vec<_>>(),
+            out.iter().step_by(3).copied().collect::<Vec<_>>(),
             vec![2, 1, 4, 3]
         );
     }

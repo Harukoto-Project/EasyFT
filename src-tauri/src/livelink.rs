@@ -22,6 +22,7 @@ pub struct LiveLinkStatus {
     pub state: String,
     pub invalid_packets: u64,
     pub send_error: Option<String>,
+    pub listener_error: Option<String>,
 }
 
 pub fn spawn_listener(
@@ -162,6 +163,7 @@ pub fn parse_livelink_packet(data: &[u8]) -> Result<LiveLinkFrame, AppError> {
 
 pub struct LiveLinkListener {
     socket: UdpSocket,
+    sender: Option<std::net::SocketAddr>,
     last_data: Option<Instant>,
     received: u64,
     started: Instant,
@@ -179,6 +181,7 @@ impl LiveLinkListener {
         let _ = socket.set_read_timeout(Some(Duration::from_millis(250)));
         Ok(Self {
             socket,
+            sender: None,
             last_data: None,
             received: 0,
             started: Instant::now(),
@@ -187,8 +190,14 @@ impl LiveLinkListener {
     }
     pub fn receive(&mut self) -> Result<Option<LiveLinkFrame>, AppError> {
         let mut buf = [0u8; 4096];
-        match self.socket.recv(&mut buf) {
-            Ok(size) => {
+        match self.socket.recv_from(&mut buf) {
+            Ok((size, sender)) => {
+                if self
+                    .sender
+                    .is_some_and(|allowed| allowed.ip() != sender.ip())
+                {
+                    return Ok(None);
+                }
                 let parsed = match parse_livelink_packet(&buf[..size]) {
                     Ok(value) => value,
                     Err(_) => {
@@ -196,6 +205,9 @@ impl LiveLinkListener {
                         return Ok(None);
                     }
                 };
+                if self.sender.is_none() {
+                    self.sender = Some(sender);
+                }
                 self.last_data = Some(Instant::now());
                 self.received += 1;
                 Ok(Some(parsed))

@@ -706,7 +706,6 @@ dependencies = [
  "once_cell",
  "reqwest 0.12.28",
  "rosc",
- "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -717,6 +716,7 @@ dependencies = [
  "thiserror 2.0.27",
  "url",
  "virtualcam",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

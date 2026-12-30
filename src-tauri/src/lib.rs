@@ -25,12 +25,22 @@ pub struct AppState {
     pub preview: Mutex<Option<String>>,
     pub avatar: std::sync::Arc<Mutex<unified::AvatarParameterSet>>,
     pub rtsp_cancel: std::sync::Arc<Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>>,
+    pub rtsp_worker: Mutex<Option<std::thread::JoinHandle<()>>>,
+    pub rtsp_control: Mutex<()>,
     pub rtsp_status: std::sync::Arc<Mutex<rtsp::RtspStatus>>,
+    pub rtsp_rotation: std::sync::Arc<Mutex<String>>,
+    pub rtsp_flip: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub livelink_cancel:
         std::sync::Arc<Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>>,
+    pub livelink_worker: Mutex<Option<std::thread::JoinHandle<()>>>,
+    pub livelink_control: Mutex<()>,
     pub livelink_status: std::sync::Arc<Mutex<livelink::LiveLinkStatus>>,
     pub calibration_recording: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub osc_status: std::sync::Arc<Mutex<Option<String>>>,
+    pub avatar_change_error: std::sync::Arc<Mutex<Option<String>>>,
+    pub settings_error: std::sync::Arc<Mutex<Option<String>>>,
+    pub shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub avatar_watcher: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 #[cfg(feature = "desktop")]
@@ -45,9 +55,15 @@ pub struct Status {
     pub osc_available: bool,
     pub osc_error: Option<String>,
     pub sending_parameter_count: usize,
+    pub detected_parameter_count: usize,
+    pub supported_parameter_count: usize,
     pub livelink_state: String,
     pub livelink_error: Option<String>,
+    pub livelink_invalid_packets: u64,
+    pub livelink_last_received_age_ms: Option<u128>,
     pub send_error: Option<String>,
+    pub settings_error: Option<String>,
+    pub avatar_change_error: Option<String>,
 }
 
 #[cfg(feature = "desktop")]
@@ -72,6 +88,16 @@ pub mod commands {
                 preview: None,
                 error: None,
             });
+        let detected = state
+            .avatar
+            .lock()
+            .map(|value| value.clone())
+            .unwrap_or_default();
+        let neutral = unified::ExpressionProcessor::default().process(&[0.0; 61]);
+        let supported = unified::osc_messages(&neutral, &detected).len();
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_millis());
         Status {
             rtsp_running: video.running || state.rtsp_running.lock().map(|v| *v).unwrap_or(false),
             rtsp_error: video.error,
@@ -79,22 +105,32 @@ pub mod commands {
             livelink_listening: live.running,
             rtsp_fps: video.fps,
             livelink_fps: live.fps,
-            osc_available: state
-                .avatar
-                .lock()
-                .map(|v| !v.parameters.is_empty())
-                .unwrap_or(false),
+            osc_available: supported > 0,
             osc_error: state.osc_status.lock().ok().and_then(|v| v.clone()),
             sending_parameter_count: live.sending_parameter_count,
+            detected_parameter_count: detected.parameters.len(),
+            supported_parameter_count: supported,
             livelink_state: live.state,
+            livelink_invalid_packets: live.invalid_packets,
+            livelink_last_received_age_ms: live
+                .last_received_ms
+                .map(|received| now_ms.saturating_sub(received)),
             livelink_error: if live.no_data {
                 Some("LiveLinkNoData".into())
-            } else if live.port_in_use {
-                Some("LiveLinkPortInUse".into())
             } else {
-                None
+                live.listener_error.clone()
             },
             send_error: live.send_error,
+            settings_error: state
+                .settings_error
+                .lock()
+                .ok()
+                .and_then(|value| value.clone()),
+            avatar_change_error: state
+                .avatar_change_error
+                .lock()
+                .ok()
+                .and_then(|value| value.clone()),
         }
     }
     #[tauri::command]
@@ -107,14 +143,31 @@ pub mod commands {
     }
     #[tauri::command]
     pub fn save_settings(
-        value: settings::AppSettings,
+        mut value: settings::AppSettings,
         state: State<'_, AppState>,
     ) -> Result<(), AppError> {
-        settings::save(&value)?;
-        *state
+        let _control = state
+            .rtsp_control
+            .lock()
+            .map_err(|_| AppError::rtsp_connect_failed())?;
+        let mut settings = state
             .settings
             .lock()
-            .map_err(|_| AppError::settings("設定ロックを取得できません。"))? = value;
+            .map_err(|_| AppError::settings("設定ロックを取得できません。"))?;
+        value.calibration = settings.calibration.clone();
+        settings::save(&value)?;
+        *state
+            .rtsp_rotation
+            .lock()
+            .map_err(|_| AppError::settings("回転設定ロックを取得できません。"))? =
+            value.rotation.clone();
+        state
+            .rtsp_flip
+            .store(value.flip_horizontal, std::sync::atomic::Ordering::Relaxed);
+        *settings = value;
+        if let Ok(mut current_error) = state.settings_error.lock() {
+            *current_error = None;
+        }
         Ok(())
     }
     #[tauri::command]
@@ -123,6 +176,19 @@ pub mod commands {
         app: tauri::AppHandle,
         state: State<'_, AppState>,
     ) -> Result<(), AppError> {
+        let finished_worker = {
+            let mut slot = state
+                .rtsp_worker
+                .lock()
+                .map_err(|_| AppError::rtsp_connect_failed())?;
+            if slot.as_ref().is_some_and(|worker| !worker.is_finished()) {
+                return Err(AppError::rtsp_connect_failed());
+            }
+            slot.take()
+        };
+        if let Some(worker) = finished_worker {
+            let _ = worker.join();
+        }
         if state
             .rtsp_cancel
             .lock()
@@ -148,12 +214,27 @@ pub mod commands {
             .resource_dir()
             .map(|path| path.join("resources/ffmpeg/ffmpeg.exe"))
             .unwrap_or_else(|_| std::path::PathBuf::from("resources/ffmpeg/ffmpeg.exe"));
-        let rotation = std::sync::Arc::new(Mutex::new(settings.rotation));
-        let flip =
-            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(settings.flip_horizontal));
+        let rotation = state.rtsp_rotation.clone();
+        let flip = state.rtsp_flip.clone();
+        *rotation
+            .lock()
+            .map_err(|_| AppError::settings("回転設定ロックを取得できません。"))? =
+            settings.rotation.clone();
+        flip.store(
+            settings.flip_horizontal,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let running = state.rtsp_running.clone();
         let cancel_slot = state.rtsp_cancel.clone();
-        std::thread::spawn(move || {
+        *running
+            .lock()
+            .map_err(|_| AppError::rtsp_connect_failed())? = true;
+        if let Ok(mut current) = state.rtsp_status.lock() {
+            current.error = None;
+            current.preview = None;
+            current.fps = 0.0;
+        }
+        let worker = std::thread::spawn(move || {
             #[cfg(windows)]
             {
                 let reconnect = settings.auto_reconnect;
@@ -162,6 +243,7 @@ pub mod commands {
                     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                         break;
                     }
+                    let attempt_started = std::time::Instant::now();
                     let result = rtsp::run(
                         url.clone(),
                         bundled_ffmpeg.clone(),
@@ -171,6 +253,9 @@ pub mod commands {
                         cancel.clone(),
                         status.clone(),
                     );
+                    if attempt_started.elapsed() >= std::time::Duration::from_secs(2) {
+                        delay = std::time::Duration::from_secs(1);
+                    }
                     if let Err(error) = result {
                         if let Ok(mut current) = status.lock() {
                             current.error = Some(error.code);
@@ -183,7 +268,12 @@ pub mod commands {
                     if !reconnect || cancel.load(std::sync::atomic::Ordering::Relaxed) {
                         break;
                     }
-                    std::thread::sleep(delay);
+                    let deadline = std::time::Instant::now() + delay;
+                    while std::time::Instant::now() < deadline
+                        && !cancel.load(std::sync::atomic::Ordering::Relaxed)
+                    {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    }
                     delay = (delay * 2).min(std::time::Duration::from_secs(10));
                 }
             }
@@ -204,13 +294,17 @@ pub mod commands {
             }
         });
         *state
-            .rtsp_running
+            .rtsp_worker
             .lock()
-            .map_err(|_| AppError::rtsp_connect_failed())? = true;
+            .map_err(|_| AppError::rtsp_connect_failed())? = Some(worker);
         Ok(())
     }
     #[tauri::command]
     pub fn stop_rtsp(state: State<'_, AppState>) -> Result<(), AppError> {
+        let _control = state
+            .rtsp_control
+            .lock()
+            .map_err(|_| AppError::rtsp_connect_failed())?;
         if let Some(cancel) = state
             .rtsp_cancel
             .lock()
@@ -220,10 +314,22 @@ pub mod commands {
         {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        let worker = state
+            .rtsp_worker
+            .lock()
+            .map_err(|_| AppError::rtsp_connect_failed())?
+            .take();
+        let failed = worker.is_some_and(|worker| worker.join().is_err());
+        if let Ok(mut cancel) = state.rtsp_cancel.lock() {
+            *cancel = None;
+        }
         *state
             .rtsp_running
             .lock()
             .map_err(|_| AppError::rtsp_connect_failed())? = false;
+        if failed {
+            return Err(AppError::rtsp_connect_failed());
+        }
         Ok(())
     }
     #[tauri::command]
@@ -236,6 +342,23 @@ pub mod commands {
     }
     #[tauri::command]
     pub fn start_livelink(port: Option<u16>, state: State<'_, AppState>) -> Result<(), AppError> {
+        let _control = state
+            .livelink_control
+            .lock()
+            .map_err(|_| AppError::livelink_no_data())?;
+        let finished_worker = {
+            let mut slot = state
+                .livelink_worker
+                .lock()
+                .map_err(|_| AppError::livelink_no_data())?;
+            if slot.as_ref().is_some_and(|worker| !worker.is_finished()) {
+                return Err(AppError::livelink_no_data());
+            }
+            slot.take()
+        };
+        if let Some(worker) = finished_worker {
+            let _ = worker.join();
+        }
         if state
             .livelink_cancel
             .lock()
@@ -252,12 +375,18 @@ pub mod commands {
                 .map_err(|_| AppError::settings("設定ロックを取得できません。"))?
                 .livelink_port,
         );
+        if selected_port == 0 {
+            return Err(AppError::settings(
+                "Live Link受信ポートは1〜65535で指定してください。",
+            ));
+        }
         let mut listener = match livelink::LiveLinkListener::bind(selected_port) {
             Ok(listener) => listener,
             Err(error) => {
                 if let Ok(mut status) = state.livelink_status.lock() {
-                    status.port_in_use = true;
-                    status.state = "ポート使用中".into();
+                    status.port_in_use = error.code == "LiveLinkPortInUse";
+                    status.listener_error = Some(error.code.clone());
+                    status.state = error.code.clone();
                 }
                 return Err(error);
             }
@@ -272,7 +401,6 @@ pub mod commands {
             .lock()
             .map_err(|_| AppError::livelink_no_data())? = Some(cancel.clone());
         let handle = std::thread::spawn(move || {
-            let start = std::time::Instant::now();
             let mut count = 0u64;
             let mut window = std::time::Instant::now();
             let mut processor = unified::ExpressionProcessor::default();
@@ -280,6 +408,7 @@ pub mod commands {
             if let Ok(mut value) = live_status.lock() {
                 value.running = true;
                 value.port_in_use = false;
+                value.listener_error = None;
                 value.no_data = false;
                 value.state = "受信待機中".into();
             }
@@ -310,6 +439,21 @@ pub mod commands {
                                     calibration.min = calibration.min.min(*value);
                                     calibration.max = calibration.max.max(*value);
                                 }
+                                for (offset, name) in unified::HEAD_EYE_NAMES.iter().enumerate() {
+                                    let Some(value) = frame.blendshapes.get(offset + 52) else {
+                                        continue;
+                                    };
+                                    let calibration = processor
+                                        .calibration
+                                        .entry((*name).to_string())
+                                        .or_insert(settings::Calibration {
+                                            neutral: *value,
+                                            min: -1.0,
+                                            max: 1.0,
+                                        });
+                                    calibration.min = calibration.min.min(*value);
+                                    calibration.max = calibration.max.max(*value);
+                                }
                                 if let Ok(mut stored) = settings.lock() {
                                     stored.calibration = processor.calibration.clone();
                                 }
@@ -332,8 +476,13 @@ pub mod commands {
                                 status.sending_parameter_count =
                                     result.as_ref().copied().unwrap_or(0);
                                 status.send_error = result.err().map(|error| error.code);
+                                status.listener_error = None;
                                 status.latest = Some(frame);
-                                status.last_received_ms = Some(start.elapsed().as_millis());
+                                status.last_received_ms = Some(
+                                    std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .map_or(0, |duration| duration.as_millis()),
+                                );
                                 status.no_data = false;
                                 status.state = "受信中".into();
                             }
@@ -353,7 +502,13 @@ pub mod commands {
                             if status.no_data {
                                 status.fps = 0.0;
                                 status.state = "データ未受信".into();
+                            } else {
+                                status.listener_error = Some(error.code.clone());
+                                status.state = "受信エラー".into();
                             }
+                        }
+                        if error.code != "LiveLinkNoData" {
+                            std::thread::sleep(std::time::Duration::from_millis(100));
                         }
                     }
                 }
@@ -385,13 +540,18 @@ pub mod commands {
                 *current = None;
             }
         });
-        std::thread::spawn(move || {
-            let _ = handle.join();
-        });
+        *state
+            .livelink_worker
+            .lock()
+            .map_err(|_| AppError::livelink_no_data())? = Some(handle);
         Ok(())
     }
     #[tauri::command]
     pub fn stop_livelink(state: State<'_, AppState>) -> Result<(), AppError> {
+        let _control = state
+            .livelink_control
+            .lock()
+            .map_err(|_| AppError::livelink_no_data())?;
         if let Some(cancel) = state
             .livelink_cancel
             .lock()
@@ -401,31 +561,52 @@ pub mod commands {
         {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        let worker = state
+            .livelink_worker
+            .lock()
+            .map_err(|_| AppError::livelink_no_data())?
+            .take();
+        let failed = worker.is_some_and(|worker| worker.join().is_err());
+        if let Ok(mut cancel) = state.livelink_cancel.lock() {
+            *cancel = None;
+        }
+        if failed {
+            return Err(AppError::livelink_no_data());
+        }
         Ok(())
     }
     #[tauri::command]
-    pub fn refresh_oscquery(state: State<'_, AppState>) -> Result<usize, AppError> {
-        let endpoints = osc::discover_oscquery()?;
-        let mut found = unified::AvatarParameterSet::default();
-        for endpoint in endpoints {
-            if let Ok(parameters) = osc::fetch_avatar_parameters(&endpoint) {
-                found = parameters;
-                break;
+    pub async fn refresh_oscquery(state: State<'_, AppState>) -> Result<usize, AppError> {
+        let avatar = state.avatar.clone();
+        let osc_status = state.osc_status.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let endpoints = osc::discover_oscquery()?;
+            let mut found = unified::AvatarParameterSet::default();
+            for endpoint in endpoints {
+                if let Ok(parameters) = osc::fetch_avatar_parameters(&endpoint) {
+                    if parameters.parameters.is_empty() {
+                        continue;
+                    }
+                    found = parameters;
+                    break;
+                }
             }
-        }
-        let count = found.parameters.len();
-        *state.avatar.lock().map_err(|_| AppError::osc_disabled())? = found;
-        if count == 0 {
-            if let Ok(mut status) = state.osc_status.lock() {
-                *status = Some("OscDisabledOrNoResponse".into());
+            let count = found.parameters.len();
+            *avatar.lock().map_err(|_| AppError::osc_disabled())? = found;
+            if count == 0 {
+                if let Ok(mut status) = osc_status.lock() {
+                    *status = Some("OscDisabledOrNoResponse".into());
+                }
+                Err(AppError::osc_disabled())
+            } else {
+                if let Ok(mut status) = osc_status.lock() {
+                    *status = None;
+                }
+                Ok(count)
             }
-            Err(AppError::osc_disabled())
-        } else {
-            if let Ok(mut status) = state.osc_status.lock() {
-                *status = None;
-            }
-            Ok(count)
-        }
+        })
+        .await
+        .map_err(|_| AppError::osc_disabled())?
     }
     #[tauri::command]
     pub fn calibrate_neutral(state: State<'_, AppState>) -> Result<(), AppError> {
@@ -462,15 +643,22 @@ pub mod commands {
             }
         }
         for (name, raw) in values {
+            let (min, max) = if unified::HEAD_EYE_NAMES.contains(&name.as_str()) {
+                (-1.0, 1.0)
+            } else {
+                (0.0, 1.0)
+            };
             let calibration = value
                 .calibration
                 .entry(name)
                 .or_insert(settings::Calibration {
                     neutral: raw,
-                    min: 0.0,
-                    max: 1.0,
+                    min,
+                    max,
                 });
             calibration.neutral = raw;
+            calibration.min = calibration.min.min(raw);
+            calibration.max = calibration.max.max(raw);
         }
         settings::save(&value)
     }
@@ -505,39 +693,54 @@ pub mod commands {
     }
     #[tauri::command]
     pub fn get_local_ip() -> Result<String, AppError> {
-        let socket =
-            std::net::UdpSocket::bind("0.0.0.0:0").map_err(|_| AppError::rtsp_connect_failed())?;
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0").map_err(|_| AppError::local_ip())?;
         socket
             .connect("8.8.8.8:80")
-            .map_err(|_| AppError::rtsp_connect_failed())?;
+            .map_err(|_| AppError::local_ip())?;
         socket
             .local_addr()
             .map(|a| a.ip().to_string())
-            .map_err(|_| AppError::rtsp_connect_failed())
+            .map_err(|_| AppError::local_ip())
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[cfg(feature = "desktop")]
 pub fn run() {
-    let initial = settings::load().unwrap_or_default();
+    use tauri::Manager;
+    let loaded = settings::load();
+    let (initial, settings_error) = match loaded {
+        Ok(value) => (value, None),
+        Err(error) => (settings::AppSettings::default(), Some(error.cause)),
+    };
     let state = AppState {
         settings: std::sync::Arc::new(Mutex::new(initial)),
+        settings_error: std::sync::Arc::new(Mutex::new(settings_error)),
         ..Default::default()
     };
     let avatar = state.avatar.clone();
     let osc_status = state.osc_status.clone();
-    std::thread::spawn(move || {
+    let avatar_change_error = state.avatar_change_error.clone();
+    let shutdown = state.shutdown.clone();
+    let avatar_watcher = std::thread::spawn(move || {
         let socket = osc::watch_avatar_change(9001).ok();
+        if socket.is_none() {
+            if let Ok(mut status) = avatar_change_error.lock() {
+                *status = Some("AvatarChangePortUnavailable".into());
+            }
+        }
         let mut buffer = [0u8; 2048];
         let mut last_scan = std::time::Instant::now() - std::time::Duration::from_secs(10);
-        loop {
+        while !shutdown.load(std::sync::atomic::Ordering::Relaxed) {
             let changed = socket
                 .as_ref()
                 .and_then(|socket| socket.recv_from(&mut buffer).ok())
                 .map(|(size, _)| osc::is_avatar_change(&buffer[..size]))
                 .unwrap_or(false);
             if changed || last_scan.elapsed() >= std::time::Duration::from_secs(10) {
+                if let Ok(mut current) = avatar.lock() {
+                    *current = unified::AvatarParameterSet::default();
+                }
                 let result = osc::discover_oscquery().and_then(|endpoints| {
                     for endpoint in endpoints {
                         if let Ok(found) = osc::fetch_avatar_parameters(&endpoint) {
@@ -554,9 +757,17 @@ pub fn run() {
                 }
                 last_scan = std::time::Instant::now();
             }
-            std::thread::sleep(std::time::Duration::from_millis(100));
+            for _ in 0..10 {
+                if shutdown.load(std::sync::atomic::Ordering::Relaxed) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
         }
     });
+    if let Ok(mut watcher) = state.avatar_watcher.lock() {
+        *watcher = Some(avatar_watcher);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -576,6 +787,71 @@ pub fn run() {
             commands::calibrate_reset,
             commands::get_local_ip
         ])
-        .run(tauri::generate_context!())
-        .unwrap_or(());
+        .build(tauri::generate_context!())
+        .map(|app| {
+            app.run(|app_handle, event| {
+                if matches!(event, tauri::RunEvent::Exit) {
+                    if let Some(state) = app_handle.try_state::<AppState>() {
+                        state
+                            .shutdown
+                            .store(true, std::sync::atomic::Ordering::Relaxed);
+                        if let Ok(cancel) = state.rtsp_cancel.lock() {
+                            if let Some(cancel) = cancel.as_ref() {
+                                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                            }
+                        }
+                        if let Ok(cancel) = state.livelink_cancel.lock() {
+                            if let Some(cancel) = cancel.as_ref() {
+                                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                            }
+                        }
+                        if let Ok(mut worker) = state.rtsp_worker.lock() {
+                            if let Some(worker) = worker.take() {
+                                let _ = worker.join();
+                            }
+                        }
+                        if let Ok(mut worker) = state.livelink_worker.lock() {
+                            if let Some(worker) = worker.take() {
+                                let _ = worker.join();
+                            }
+                        }
+                        if let Ok(mut worker) = state.avatar_watcher.lock() {
+                            if let Some(worker) = worker.take() {
+                                let _ = worker.join();
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .unwrap_or_else(|error| {
+            report_startup_error(&format!("EasyFT起動に失敗しました: {error}"))
+        });
+}
+
+#[cfg(feature = "desktop")]
+fn report_startup_error(message: &str) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        let body = std::ffi::OsStr::new(message)
+            .encode_wide()
+            .chain(Some(0))
+            .collect::<Vec<_>>();
+        let title = std::ffi::OsStr::new("EasyFT")
+            .encode_wide()
+            .chain(Some(0))
+            .collect::<Vec<_>>();
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                body.as_ptr(),
+                title.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+    #[cfg(not(windows))]
+    eprintln!("{message}");
 }

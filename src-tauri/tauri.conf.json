@@ -26,12 +26,13 @@
   "bundle": {
     "createUpdaterArtifacts": true,
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": ["nsis"],
     "resources": [
       "resources/ffmpeg/ffmpeg.exe",
       "resources/ffmpeg/ffprobe.exe",
       "../THIRD_PARTY_NOTICES",
-      "../LICENSES/GPL-3.0.txt"
+      "../LICENSE",
+      "../LICENSES/*"
     ],
     "icon": [
       "icons/32x32.png",

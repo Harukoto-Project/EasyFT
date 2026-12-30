@@ -23,7 +23,12 @@ pub fn send_on(
     values: &BTreeMap<String, f32>,
     avatar: &AvatarParameterSet,
 ) -> Result<usize, AppError> {
-    let target = format!("{host}:{port}");
+    let host = host.trim().trim_start_matches('[').trim_end_matches(']');
+    let target = if host.parse::<std::net::Ipv6Addr>().is_ok() {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
     let messages = osc_messages(values, avatar);
     for message in &messages {
         let bytes = encoder::encode(&OscPacket::Message(message.clone()))

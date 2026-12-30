@@ -115,4 +115,13 @@ impl AppError {
             "ネットワーク接続と更新ファイルを確認して再試行してください。",
         )
     }
+
+    pub fn local_ip() -> Self {
+        Self::new(
+            "LocalIpUnavailable",
+            "ローカルIPアドレスを取得できません",
+            "ネットワークアダプターから外向きのIPアドレスを取得できません。",
+            "ネットワーク接続を確認し、Live Link Faceの送信先IPを手動で確認してください。",
+        )
+    }
 }
