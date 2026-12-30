@@ -79,7 +79,9 @@ jobs:
       - name: Build Windows installers
         shell: pwsh
         run: |
-          pnpm tauri build --features desktop --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          $configPath = Join-Path $env:RUNNER_TEMP 'tauri-config-unsigned.json'
+          @{ bundle = @{ createUpdaterArtifacts = $false } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $configPath
+          pnpm tauri build --features desktop --config $configPath
       - name: Collect installers and checksums
         shell: pwsh
         run: |
@@ -125,10 +127,14 @@ jobs:
         shell: pwsh
         run: ./scripts/download-ffmpeg.ps1
       - name: Build signed installers
+        shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm build
+        run: |
+          $configPath = Join-Path $env:RUNNER_TEMP 'tauri-config-signed.json'
+          @{ bundle = @{ createUpdaterArtifacts = $true } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $configPath
+          pnpm tauri build --features desktop --config $configPath
       - name: Verify signed updater output
         shell: pwsh
         run: |
