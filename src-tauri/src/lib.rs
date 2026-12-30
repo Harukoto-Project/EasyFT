@@ -36,6 +36,7 @@ pub struct AppState {
     pub livelink_control: Mutex<()>,
     pub livelink_status: std::sync::Arc<Mutex<livelink::LiveLinkStatus>>,
     pub calibration_recording: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub calibration_observed: std::sync::Arc<Mutex<std::collections::BTreeMap<String, (f32, f32)>>>,
     pub osc_status: std::sync::Arc<Mutex<Option<String>>>,
     pub avatar_change_error: std::sync::Arc<Mutex<Option<String>>>,
     pub settings_error: std::sync::Arc<Mutex<Option<String>>>,
@@ -395,6 +396,7 @@ pub mod commands {
         let settings = state.settings.clone();
         let avatar = state.avatar.clone();
         let recording = state.calibration_recording.clone();
+        let observed = state.calibration_observed.clone();
         let worker_cancel = cancel.clone();
         let cancel_slot = state.livelink_cancel.clone();
         *cancel_slot
@@ -428,41 +430,36 @@ pub mod commands {
                                     let Some(value) = frame.blendshapes.get(index) else {
                                         continue;
                                     };
-                                    let calibration = processor
-                                        .calibration
-                                        .entry((*name).to_string())
-                                        .or_insert(settings::Calibration {
-                                            neutral: *value,
-                                            min: 0.0,
-                                            max: 1.0,
-                                        });
-                                    calibration.min = calibration.min.min(*value);
-                                    calibration.max = calibration.max.max(*value);
+                                    if let Ok(mut ranges) = observed.lock() {
+                                        ranges
+                                            .entry((*name).to_string())
+                                            .and_modify(|range| {
+                                                range.0 = range.0.min(*value);
+                                                range.1 = range.1.max(*value);
+                                            })
+                                            .or_insert((*value, *value));
+                                    }
                                 }
                                 for (offset, name) in unified::HEAD_EYE_NAMES.iter().enumerate() {
                                     let Some(value) = frame.blendshapes.get(offset + 52) else {
                                         continue;
                                     };
-                                    let calibration = processor
-                                        .calibration
-                                        .entry((*name).to_string())
-                                        .or_insert(settings::Calibration {
-                                            neutral: *value,
-                                            min: -1.0,
-                                            max: 1.0,
-                                        });
-                                    calibration.min = calibration.min.min(*value);
-                                    calibration.max = calibration.max.max(*value);
-                                }
-                                if let Ok(mut stored) = settings.lock() {
-                                    stored.calibration = processor.calibration.clone();
+                                    if let Ok(mut ranges) = observed.lock() {
+                                        ranges
+                                            .entry((*name).to_string())
+                                            .and_modify(|range| {
+                                                range.0 = range.0.min(*value);
+                                                range.1 = range.1.max(*value);
+                                            })
+                                            .or_insert((*value, *value));
+                                    }
                                 }
                             }
                             let params =
                                 avatar.lock().map(|value| value.clone()).unwrap_or_default();
                             let result = sender
                                 .as_ref()
-                                .ok_or_else(AppError::osc_disabled)
+                                .ok_or_else(AppError::osc_send_failed)
                                 .and_then(|socket| {
                                     osc::send_on(
                                         socket,
@@ -627,19 +624,10 @@ pub mod commands {
                 values.insert((*name).to_string(), *raw);
             }
         }
-        for (name, index) in [
-            ("HeadYaw", 52),
-            ("HeadPitch", 53),
-            ("HeadRoll", 54),
-            ("EyeLeftX", 55),
-            ("EyeLeftY", 56),
-            ("EyeRightX", 57),
-            ("EyeRightY", 58),
-            ("EyeLeftZ", 59),
-            ("EyeRightZ", 60),
-        ] {
+        for (offset, name) in unified::HEAD_EYE_NAMES.iter().enumerate() {
+            let index = offset + 52;
             if let Some(raw) = frame.blendshapes.get(index) {
-                values.insert(name.into(), *raw);
+                values.insert((*name).into(), *raw);
             }
         }
         for (name, raw) in values {
@@ -667,14 +655,42 @@ pub mod commands {
         enabled: bool,
         state: State<'_, AppState>,
     ) -> Result<(), AppError> {
+        if enabled {
+            state
+                .calibration_observed
+                .lock()
+                .map_err(|_| AppError::settings("キャリブレーション範囲を取得できません。"))?
+                .clear();
+        }
         state
             .calibration_recording
             .store(enabled, std::sync::atomic::Ordering::Relaxed);
         if !enabled {
-            let value = state
+            let observed = state
+                .calibration_observed
+                .lock()
+                .map_err(|_| AppError::settings("キャリブレーション範囲を取得できません。"))?
+                .clone();
+            let mut value = state
                 .settings
                 .lock()
                 .map_err(|_| AppError::settings("設定ロックを取得できません。"))?;
+            for (name, (min, max)) in observed {
+                if max - min >= 0.02 {
+                    let calibration =
+                        value
+                            .calibration
+                            .entry(name)
+                            .or_insert(settings::Calibration {
+                                neutral: (min + max) * 0.5,
+                                min,
+                                max,
+                            });
+                    calibration.min = min;
+                    calibration.max = max;
+                    calibration.neutral = calibration.neutral.clamp(min, max);
+                }
+            }
             settings::save(&value)?;
         }
         Ok(())
@@ -731,27 +747,48 @@ pub fn run() {
         }
         let mut buffer = [0u8; 2048];
         let mut last_scan = std::time::Instant::now() - std::time::Duration::from_secs(10);
+        let mut failed_scans = 0u8;
         while !shutdown.load(std::sync::atomic::Ordering::Relaxed) {
             let changed = socket
                 .as_ref()
                 .and_then(|socket| socket.recv_from(&mut buffer).ok())
                 .map(|(size, _)| osc::is_avatar_change(&buffer[..size]))
                 .unwrap_or(false);
-            if changed || last_scan.elapsed() >= std::time::Duration::from_secs(10) {
+            if changed {
                 if let Ok(mut current) = avatar.lock() {
                     *current = unified::AvatarParameterSet::default();
                 }
+                failed_scans = 0;
+            }
+            if changed || last_scan.elapsed() >= std::time::Duration::from_secs(10) {
                 let result = osc::discover_oscquery().and_then(|endpoints| {
+                    let mut found_avatar = None;
                     for endpoint in endpoints {
                         if let Ok(found) = osc::fetch_avatar_parameters(&endpoint) {
                             if !found.parameters.is_empty() {
-                                *avatar.lock().map_err(|_| AppError::osc_disabled())? = found;
-                                return Ok(());
+                                found_avatar = Some(found);
+                                break;
                             }
                         }
                     }
-                    Err(AppError::osc_disabled())
+                    match found_avatar {
+                        Some(found) => {
+                            *avatar.lock().map_err(|_| AppError::osc_disabled())? = found;
+                            Ok(())
+                        }
+                        None => Err(AppError::osc_disabled()),
+                    }
                 });
+                if result.is_ok() {
+                    failed_scans = 0;
+                } else {
+                    failed_scans = failed_scans.saturating_add(1);
+                    if failed_scans >= 3 {
+                        if let Ok(mut current) = avatar.lock() {
+                            *current = unified::AvatarParameterSet::default();
+                        }
+                    }
+                }
                 if let Ok(mut status) = osc_status.lock() {
                     *status = result.err().map(|error| error.code);
                 }

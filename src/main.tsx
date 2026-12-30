@@ -56,6 +56,75 @@ type Status = {
   avatar_change_error: string | null;
 };
 type AppError = { code: string; title: string; cause: string; action: string };
+function statusError(code: string): AppError {
+  const messages: Record<string, Omit<AppError, 'code'>> = {
+    RtspConnectFailed: {
+      title: 'RTSPに接続できません',
+      cause: 'カメラから応答がないか、接続がタイムアウトしました。',
+      action:
+        'カメラとPCが同じネットワークにあること、URLとポートを確認してください。',
+    },
+    RtspInvalidUrl: {
+      title: 'RTSP URLが不正です',
+      cause: 'URLの形式またはホスト名を確認できません。',
+      action: 'rtsp://またはrtsps://で始まるURLを入力してください。',
+    },
+    VirtualCamNotRegistered: {
+      title: '仮想カメラが見つかりません',
+      cause: 'OBS Virtual Cameraを利用できません。',
+      action: 'OBSをインストールし、OBS Virtual Cameraを登録してください。',
+    },
+    VirtualCamInUse: {
+      title: '仮想カメラを開始できません',
+      cause: '仮想カメラが別のアプリで使用中です。',
+      action: 'カメラを使用しているアプリを閉じて再試行してください。',
+    },
+    FfmpegNotFound: {
+      title: 'FFmpegが見つかりません',
+      cause: '同梱ファイルまたは実行ファイルを確認できません。',
+      action: 'EasyFTを再インストールしてください。',
+    },
+    FfmpegCrashed: {
+      title: 'FFmpegが停止しました',
+      cause: '映像処理プロセスが異常終了しました。',
+      action: 'RTSP接続を確認して再接続してください。',
+    },
+    LiveLinkNoData: {
+      title: 'Live Linkデータがありません',
+      cause: 'Live Link Faceのパケットを受信していません。',
+      action: 'iPhoneとPCのネットワーク、送信先IPとポートを確認してください。',
+    },
+    LiveLinkPortInUse: {
+      title: 'Live Linkポートを使用できません',
+      cause: '指定したUDPポートはすでに使用中です。',
+      action: '別のポート番号を設定してください。',
+    },
+    OscDisabledOrNoResponse: {
+      title: 'VRChat OSCに応答がありません',
+      cause: 'OSCQueryサービスを検出できないか、VRChatが応答していません。',
+      action:
+        'VRChatのOSCを有効にしてアバターを読み込み、再スキャンしてください。',
+    },
+    OscSendFailed: {
+      title: 'VRChat OSCへの送信に失敗しました',
+      cause: 'VRChatのOSCポートへ表情パラメータを送信できませんでした。',
+      action: 'VRChatのOSC設定と接続先ポートを確認してください。',
+    },
+    AvatarChangePortUnavailable: {
+      title: 'アバター変更を即時検出できません',
+      cause: 'UDP 9001を別のアプリが使用中です。',
+      action: '定期的なOSCQuery再検出は継続します。',
+    },
+  };
+  return {
+    code,
+    ...(messages[code] ?? {
+      title: '処理中にエラーが発生しました',
+      cause: '処理を完了できませんでした。',
+      action: '設定と接続状態を確認して再試行してください。',
+    }),
+  };
+}
 type Update = {
   version: string;
   release_url: string;
@@ -226,6 +295,7 @@ const mockStatus: Status = {
 function App() {
   const [settings, setSettings] = useState(defaults);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const settingsLoadedRef = useRef(false);
   const [status, setStatus] = useState<Status>({
     rtsp_running: false,
     rtsp_error: null,
@@ -279,17 +349,18 @@ function App() {
     }
     try {
       setStatus(await call<Status>('get_status'));
-      if (!settingsLoaded) {
+      if (!settingsLoadedRef.current) {
         const loaded = await call<Settings>('get_settings');
         settingsRef.current = loaded;
         setSettings(loaded);
+        settingsLoadedRef.current = true;
         setSettingsLoaded(true);
       }
       setPreviewSrc((await call<string | null>('get_preview_frame')) ?? '');
     } catch (reason) {
       setMessage(String(reason));
     }
-  }, [call, settingsLoaded]);
+  }, [call]);
   useEffect(() => {
     void refresh();
     if (!isTauri) {
@@ -574,26 +645,30 @@ function App() {
           )}
           {status.rtsp_error && (
             <div>
-              <strong>RTSP映像を取得できません</strong>
-              <p>{status.rtsp_error}</p>
+              <strong>{statusError(status.rtsp_error).title}</strong>
+              <p>{statusError(status.rtsp_error).cause}</p>
+              <p>{statusError(status.rtsp_error).action}</p>
             </div>
           )}
           {status.livelink_error && (
             <div>
-              <strong>Live Link受信エラー</strong>
-              <p>{status.livelink_error}</p>
+              <strong>{statusError(status.livelink_error).title}</strong>
+              <p>{statusError(status.livelink_error).cause}</p>
+              <p>{statusError(status.livelink_error).action}</p>
             </div>
           )}
           {status.osc_error && (
             <div>
-              <strong>VRChat OSCに応答がありません</strong>
-              <p>{status.osc_error}</p>
+              <strong>{statusError(status.osc_error).title}</strong>
+              <p>{statusError(status.osc_error).cause}</p>
+              <p>{statusError(status.osc_error).action}</p>
             </div>
           )}
           {status.send_error && (
             <div>
-              <strong>OSC送信に失敗しました</strong>
-              <p>{status.send_error}</p>
+              <strong>{statusError(status.send_error).title}</strong>
+              <p>{statusError(status.send_error).cause}</p>
+              <p>{statusError(status.send_error).action}</p>
             </div>
           )}
         </section>
@@ -639,7 +714,7 @@ function App() {
                 <label className="field">
                   RTSP URL
                   <input
-                    type="password"
+                    type="text"
                     value={settings.rtsp_url}
                     placeholder="rtsp://192.168.1.10:8554/live"
                     onChange={(e) => setField('rtsp_url', e.target.value)}
@@ -786,7 +861,7 @@ function App() {
             <section className="update-bar">
               <div>
                 <strong>バージョン{update.version}が利用できます</strong>
-                <span>SHA-256を検証して更新します</span>
+                <span>署名を検証して更新します</span>
               </div>
               <button className="primary" onClick={() => void installUpdate()}>
                 <Download size={15} />
@@ -863,7 +938,7 @@ function App() {
             <label className="field">
               既定URL
               <input
-                type="password"
+                type="text"
                 value={settings.rtsp_url}
                 onChange={(e) => setField('rtsp_url', e.target.value)}
               />
@@ -947,7 +1022,7 @@ function App() {
               <label className="field">
                 RTSP URL
                 <input
-                  type="password"
+                  type="text"
                   value={settings.rtsp_url}
                   placeholder="rtsp://192.168.1.10:8554/live"
                   onChange={(e) => setField('rtsp_url', e.target.value)}

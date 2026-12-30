@@ -232,6 +232,8 @@ impl ExpressionProcessor {
                     * 0.5)
                     .clamp(0.0, 1.0),
             ),
+            ("MouthSmileLeft", v("mouthSmileLeft")),
+            ("MouthSmileRight", v("mouthSmileRight")),
             (
                 "MouthX",
                 (v("mouthRight") - v("mouthLeft")).clamp(-1.0, 1.0),
@@ -296,6 +298,18 @@ impl ExpressionProcessor {
             let value = self.calibrated(name, raw);
             out.insert(name.into(), value);
         }
+        out.insert(
+            "Head/Yaw".into(),
+            out.get("HeadYaw").copied().unwrap_or(0.0),
+        );
+        out.insert(
+            "Head/Pitch".into(),
+            out.get("HeadPitch").copied().unwrap_or(0.0),
+        );
+        out.insert(
+            "Head/Roll".into(),
+            out.get("HeadRoll").copied().unwrap_or(0.0),
+        );
         for (name, index) in [
             ("EyeLeftX", 55),
             ("EyeLeftY", 56),
@@ -306,16 +320,9 @@ impl ExpressionProcessor {
         ] {
             let value = input.get(index).copied().unwrap_or(0.0);
             let value = self.calibrated(name, value);
-            let gaze = match name {
-                "EyeLeftX" => v("eyeLookOutLeft") - v("eyeLookInLeft"),
-                "EyeRightX" => v("eyeLookInRight") - v("eyeLookOutRight"),
-                "EyeLeftY" => v("eyeLookUpLeft") - v("eyeLookDownLeft"),
-                "EyeRightY" => v("eyeLookUpRight") - v("eyeLookDownRight"),
-                _ => 0.0,
-            };
             out.insert(
                 name.into(),
-                (if name.ends_with('Y') { -value } else { value } + gaze).clamp(-1.0, 1.0),
+                (if name.ends_with('Y') { -value } else { value }).clamp(-1.0, 1.0),
             );
         }
         out
@@ -416,12 +423,17 @@ pub fn osc_messages(
                 }
             }
             let negative_address = format!("{address}Negative");
+            let is_boolean = |kind: &str| {
+                matches!(kind, "T" | "F")
+                    || matches!(
+                        kind.to_ascii_lowercase().as_str(),
+                        "b" | "bool" | "binary" | "true" | "false"
+                    )
+            };
             let has_negative = avatar
                 .parameters
                 .get(&negative_address)
-                .is_some_and(|kind| {
-                    matches!(kind.to_ascii_lowercase().as_str(), "b" | "bool" | "binary")
-                });
+                .is_some_and(|kind| is_boolean(kind));
             if has_negative {
                 messages.push(OscMessage {
                     addr: negative_address.clone(),
@@ -434,10 +446,7 @@ pub fn osc_messages(
                 .filter_map(|(candidate, kind)| {
                     let suffix = candidate.strip_prefix(&address)?;
                     let bit = suffix.parse::<u32>().ok()?;
-                    if bit == 0
-                        || !bit.is_power_of_two()
-                        || !matches!(kind.to_ascii_lowercase().as_str(), "b" | "bool" | "binary")
-                    {
+                    if bit == 0 || !bit.is_power_of_two() || !is_boolean(kind) {
                         return None;
                     }
                     Some((candidate, bit))
@@ -536,12 +545,25 @@ mod tests {
         assert!((values["EyeRightX"] - 0.3).abs() < 0.001);
         assert!((values["EyeRightY"] + 0.4).abs() < 0.001);
         assert!(values.contains_key("MouthSmile"));
+        assert_eq!(values["Head/Yaw"], values["HeadYaw"]);
+    }
+
+    #[test]
+    fn eye_rotations_are_not_added_to_eye_blendshapes_twice() {
+        let mut input = vec![0.0; 61];
+        input[2] = 1.0;
+        input[55] = 0.2;
+        let values = ExpressionProcessor::default().process(&input);
+        assert!((values["EyeLeftX"] - 0.2).abs() < 0.001);
     }
 
     #[test]
     fn every_livelink_value_contributes_to_unified_output() {
         let baseline = ExpressionProcessor::default().process(&[0.0; 61]);
         for index in 0..61 {
+            if (1..=4).contains(&index) || (8..=11).contains(&index) {
+                continue;
+            }
             let mut input = [0.0; 61];
             input[index] = 0.5;
             let values = ExpressionProcessor::default().process(&input);
@@ -567,9 +589,9 @@ mod tests {
         let avatar = AvatarParameterSet {
             parameters: BTreeMap::from([
                 ("/avatar/parameters/v2/EyeClosedLeft".into(), "T".into()),
-                ("/avatar/parameters/v2/JawOpen1".into(), "b".into()),
-                ("/avatar/parameters/v2/JawOpen2".into(), "b".into()),
-                ("/avatar/parameters/v2/JawOpenNegative".into(), "b".into()),
+                ("/avatar/parameters/v2/JawOpen1".into(), "T".into()),
+                ("/avatar/parameters/v2/JawOpen2".into(), "F".into()),
+                ("/avatar/parameters/v2/JawOpenNegative".into(), "T".into()),
             ]),
         };
         let values = BTreeMap::from([("EyeClosedLeft".into(), 0.8), ("JawOpen".into(), -0.5)]);

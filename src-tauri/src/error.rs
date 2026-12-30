@@ -99,6 +99,14 @@ impl AppError {
             "VRChatのOSCを有効にしてアバターを読み込み、再スキャンしてください。",
         )
     }
+    pub fn osc_send_failed() -> Self {
+        Self::new(
+            "OscSendFailed",
+            "VRChat OSCへの送信に失敗しました",
+            "VRChatのOSCポートへ表情パラメータを送信できませんでした。",
+            "VRChatのOSC設定と接続先ポートを確認してください。",
+        )
+    }
     pub fn settings(cause: &str) -> Self {
         Self::new(
             "SettingsError",

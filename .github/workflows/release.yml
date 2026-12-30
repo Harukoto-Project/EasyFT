@@ -77,16 +77,9 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: Build Windows installers
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         shell: pwsh
         run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            pnpm tauri build --features desktop --config '{"bundle":{"createUpdaterArtifacts":false}}'
-          } else {
-            pnpm build
-          }
+          pnpm tauri build --features desktop --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - name: Collect installers and checksums
         shell: pwsh
         run: |
@@ -120,16 +113,71 @@ jobs:
             }
           }
       - name: Upload pull request artifacts
-        if: always()
+        if: github.event_name == 'pull_request' && success()
         uses: actions/upload-artifact@v4
         with:
           name: EasyFT-windows-x64
           path: dist-release/*
           if-no-files-found: error
           retention-days: 14
+  signed-build:
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Download FFmpeg
+        shell: pwsh
+        run: ./scripts/download-ffmpeg.ps1
+      - name: Build signed installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm build
+      - name: Verify signed updater output
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*-setup.exe' })
+          if ($files.Count -eq 0) { throw 'No NSIS installer was generated' }
+          foreach ($file in $files) {
+            if (!(Test-Path "$($file.FullName).sig")) { throw "Signature is missing for $($file.Name)" }
+          }
+          $manifest = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -eq 'latest.json' })
+          if ($manifest.Count -eq 0) { throw 'Signed updater manifest is missing' }
+      - name: Collect signed installers and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*-setup.exe' -or $_.Name -eq 'latest.json' -or $_.Extension -eq '.sig' })
+          if (@($files | Where-Object { $_.Name -like '*-setup.exe' }).Count -eq 0) { throw 'No NSIS installer was generated' }
+          foreach ($file in $files) {
+            Copy-Item $file.FullName dist-release
+            if ($file.Name -like '*-setup.exe') {
+              $target = Join-Path dist-release $file.Name
+              $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $($file.Name)" | Set-Content -Encoding ascii "$target.sha256"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EasyFT-signed-release
+          path: dist-release/*
+          if-no-files-found: error
   publish:
     if: github.ref_type == 'tag'
-    needs: release
+    needs: signed-build
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -137,7 +185,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: EasyFT-windows-x64
+          name: EasyFT-signed-release
           path: dist-release
       - name: Publish signed release
         env:

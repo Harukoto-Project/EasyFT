@@ -32,10 +32,10 @@ pub fn send_on(
     let messages = osc_messages(values, avatar);
     for message in &messages {
         let bytes = encoder::encode(&OscPacket::Message(message.clone()))
-            .map_err(|_| AppError::osc_disabled())?;
+            .map_err(|_| AppError::osc_send_failed())?;
         socket
             .send_to(&bytes, &target)
-            .map_err(|_| AppError::osc_disabled())?;
+            .map_err(|_| AppError::osc_send_failed())?;
     }
     Ok(messages.len())
 }
