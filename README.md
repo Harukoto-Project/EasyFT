@@ -10,6 +10,7 @@ EasyFTはiPhoneのLive Link FaceとRTSPカメラ映像を受け取り、VRChat�
 - 表情ごとのゲイン、全体スムージング、キャリブレーション
 - 接続状態、受信フレームレート、送信パラメータ数の表示
 - SHA-256検証付き更新確認
+- minisign署名付き自動更新
 
 ## 動作環境
 
@@ -45,4 +46,4 @@ pnpm build
 
 ## ライセンス
 
-EasyFT本体はApache License 2.0で提供します。依存するソフトウェアと同梱FFmpegのライセンスおよび配布条件は[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)を参照してください。
+EasyFT本体はApache License 2.0で提供します。同梱するGyanD/codexffmpeg 8.0.1 essentials buildはGPL-3.0ビルドです。FFmpegソースは[FFmpeg 8.0.1のソース](https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d)から取得できます。GPL-3.0全文は[LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt)にあります。RTSPと仮想カメラ連携のFFmpeg引数・低遅延設定・ffprobe解像度取得・virtualcam出力処理は[Harukotokoto/EzCam](https://github.com/Harukotokoto/EzCam)から流用しています。範囲と各依存ライブラリの情報は[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)を参照してください。

@@ -21,12 +21,13 @@ use tauri::State;
 #[derive(Default)]
 pub struct AppState {
     pub settings: std::sync::Arc<Mutex<settings::AppSettings>>,
-    pub rtsp_running: Mutex<bool>,
+    pub rtsp_running: std::sync::Arc<Mutex<bool>>,
     pub preview: Mutex<Option<String>>,
     pub avatar: std::sync::Arc<Mutex<unified::AvatarParameterSet>>,
-    pub rtsp_cancel: Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
+    pub rtsp_cancel: std::sync::Arc<Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>>,
     pub rtsp_status: std::sync::Arc<Mutex<rtsp::RtspStatus>>,
-    pub livelink_cancel: Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
+    pub livelink_cancel:
+        std::sync::Arc<Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>>,
     pub livelink_status: std::sync::Arc<Mutex<livelink::LiveLinkStatus>>,
     pub calibration_recording: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub osc_status: std::sync::Arc<Mutex<Option<String>>>,
@@ -36,7 +37,9 @@ pub struct AppState {
 #[derive(Serialize)]
 pub struct Status {
     pub rtsp_running: bool,
+    pub rtsp_error: Option<String>,
     pub livelink_running: bool,
+    pub livelink_listening: bool,
     pub rtsp_fps: f32,
     pub livelink_fps: f32,
     pub osc_available: bool,
@@ -44,11 +47,13 @@ pub struct Status {
     pub sending_parameter_count: usize,
     pub livelink_state: String,
     pub livelink_error: Option<String>,
+    pub send_error: Option<String>,
 }
 
 #[cfg(feature = "desktop")]
 pub mod commands {
     use super::*;
+    use tauri::Manager;
 
     #[tauri::command]
     pub fn get_status(state: State<'_, AppState>) -> Status {
@@ -65,10 +70,13 @@ pub mod commands {
                 running: false,
                 fps: 0.0,
                 preview: None,
+                error: None,
             });
         Status {
             rtsp_running: video.running || state.rtsp_running.lock().map(|v| *v).unwrap_or(false),
+            rtsp_error: video.error,
             livelink_running: live.running && !live.no_data,
+            livelink_listening: live.running,
             rtsp_fps: video.fps,
             livelink_fps: live.fps,
             osc_available: state
@@ -86,6 +94,7 @@ pub mod commands {
             } else {
                 None
             },
+            send_error: live.send_error,
         }
     }
     #[tauri::command]
@@ -109,7 +118,19 @@ pub mod commands {
         Ok(())
     }
     #[tauri::command]
-    pub fn start_rtsp(url: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    pub fn start_rtsp(
+        url: String,
+        app: tauri::AppHandle,
+        state: State<'_, AppState>,
+    ) -> Result<(), AppError> {
+        if state
+            .rtsp_cancel
+            .lock()
+            .map_err(|_| AppError::rtsp_connect_failed())?
+            .is_some()
+        {
+            return Err(AppError::rtsp_connect_failed());
+        }
         rtsp::validate_url(&url)?;
         let settings = state
             .settings
@@ -122,9 +143,16 @@ pub mod commands {
             .lock()
             .map_err(|_| AppError::rtsp_connect_failed())? = Some(cancel.clone());
         let status = state.rtsp_status.clone();
+        let bundled_ffmpeg = app
+            .path()
+            .resource_dir()
+            .map(|path| path.join("resources/ffmpeg/ffmpeg.exe"))
+            .unwrap_or_else(|_| std::path::PathBuf::from("resources/ffmpeg/ffmpeg.exe"));
         let rotation = std::sync::Arc::new(Mutex::new(settings.rotation));
         let flip =
             std::sync::Arc::new(std::sync::atomic::AtomicBool::new(settings.flip_horizontal));
+        let running = state.rtsp_running.clone();
+        let cancel_slot = state.rtsp_cancel.clone();
         std::thread::spawn(move || {
             #[cfg(windows)]
             {
@@ -134,16 +162,22 @@ pub mod commands {
                     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                         break;
                     }
-                    if rtsp::run(
+                    let result = rtsp::run(
                         url.clone(),
+                        bundled_ffmpeg.clone(),
                         settings.low_latency,
                         rotation.clone(),
                         flip.clone(),
                         cancel.clone(),
                         status.clone(),
-                    )
-                    .is_ok()
-                    {
+                    );
+                    if let Err(error) = result {
+                        if let Ok(mut current) = status.lock() {
+                            current.error = Some(error.code);
+                            current.running = false;
+                            current.preview = None;
+                        }
+                    } else {
                         break;
                     }
                     if !reconnect || cancel.load(std::sync::atomic::Ordering::Relaxed) {
@@ -156,6 +190,17 @@ pub mod commands {
             #[cfg(not(windows))]
             {
                 let _ = rtsp::platform_unavailable();
+            }
+            if let Ok(mut current) = running.lock() {
+                *current = false;
+            }
+            if let Ok(mut current) = status.lock() {
+                current.running = false;
+                current.fps = 0.0;
+                current.preview = None;
+            }
+            if let Ok(mut current) = cancel_slot.lock() {
+                *current = None;
             }
         });
         *state
@@ -170,7 +215,8 @@ pub mod commands {
             .rtsp_cancel
             .lock()
             .map_err(|_| AppError::rtsp_connect_failed())?
-            .take()
+            .as_ref()
+            .cloned()
         {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -183,9 +229,9 @@ pub mod commands {
     #[tauri::command]
     pub fn get_preview_frame(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
         state
-            .preview
+            .rtsp_status
             .lock()
-            .map(|v| v.clone())
+            .map(|v| v.preview.clone())
             .map_err(|_| AppError::rtsp_connect_failed())
     }
     #[tauri::command]
@@ -221,11 +267,16 @@ pub mod commands {
         let avatar = state.avatar.clone();
         let recording = state.calibration_recording.clone();
         let worker_cancel = cancel.clone();
+        let cancel_slot = state.livelink_cancel.clone();
+        *cancel_slot
+            .lock()
+            .map_err(|_| AppError::livelink_no_data())? = Some(cancel.clone());
         let handle = std::thread::spawn(move || {
             let start = std::time::Instant::now();
             let mut count = 0u64;
             let mut window = std::time::Instant::now();
             let mut processor = unified::ExpressionProcessor::default();
+            let sender = std::net::UdpSocket::bind("0.0.0.0:0").ok();
             if let Ok(mut value) = live_status.lock() {
                 value.running = true;
                 value.port_in_use = false;
@@ -253,8 +304,8 @@ pub mod commands {
                                         .entry((*name).to_string())
                                         .or_insert(settings::Calibration {
                                             neutral: *value,
-                                            min: *value,
-                                            max: *value,
+                                            min: 0.0,
+                                            max: 1.0,
                                         });
                                     calibration.min = calibration.min.min(*value);
                                     calibration.max = calibration.max.max(*value);
@@ -265,15 +316,22 @@ pub mod commands {
                             }
                             let params =
                                 avatar.lock().map(|value| value.clone()).unwrap_or_default();
-                            let sent = osc::send(
-                                &current.vrchat_osc_host,
-                                current.vrchat_osc_port,
-                                &values,
-                                &params,
-                            )
-                            .unwrap_or(0);
+                            let result = sender
+                                .as_ref()
+                                .ok_or_else(AppError::osc_disabled)
+                                .and_then(|socket| {
+                                    osc::send_on(
+                                        socket,
+                                        &current.vrchat_osc_host,
+                                        current.vrchat_osc_port,
+                                        &values,
+                                        &params,
+                                    )
+                                });
                             if let Ok(mut status) = live_status.lock() {
-                                status.sending_parameter_count = sent;
+                                status.sending_parameter_count =
+                                    result.as_ref().copied().unwrap_or(0);
+                                status.send_error = result.err().map(|error| error.code);
                                 status.latest = Some(frame);
                                 status.last_received_ms = Some(start.elapsed().as_millis());
                                 status.no_data = false;
@@ -299,6 +357,23 @@ pub mod commands {
                         }
                     }
                 }
+                if let Ok(mut status) = live_status.lock() {
+                    status.invalid_packets = listener.invalid_packets();
+                }
+            }
+            if let (Some(socket), Ok(current), Ok(params)) = (
+                sender.as_ref(),
+                settings.lock().map(|value| value.clone()),
+                avatar.lock().map(|value| value.clone()),
+            ) {
+                let neutral = unified::ExpressionProcessor::default().process(&[0.0; 61]);
+                let _ = osc::send_on(
+                    socket,
+                    &current.vrchat_osc_host,
+                    current.vrchat_osc_port,
+                    &neutral,
+                    &params,
+                );
             }
             if let Ok(mut status) = live_status.lock() {
                 status.running = false;
@@ -306,11 +381,10 @@ pub mod commands {
                 status.sending_parameter_count = 0;
                 status.state = "停止中".into();
             }
+            if let Ok(mut current) = cancel_slot.lock() {
+                *current = None;
+            }
         });
-        *state
-            .livelink_cancel
-            .lock()
-            .map_err(|_| AppError::livelink_no_data())? = Some(cancel);
         std::thread::spawn(move || {
             let _ = handle.join();
         });
@@ -322,7 +396,8 @@ pub mod commands {
             .livelink_cancel
             .lock()
             .map_err(|_| AppError::livelink_no_data())?
-            .take()
+            .as_ref()
+            .cloned()
         {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -392,12 +467,10 @@ pub mod commands {
                 .entry(name)
                 .or_insert(settings::Calibration {
                     neutral: raw,
-                    min: raw,
-                    max: raw,
+                    min: 0.0,
+                    max: 1.0,
                 });
             calibration.neutral = raw;
-            calibration.min = calibration.min.min(raw);
-            calibration.max = calibration.max.max(raw);
         }
         settings::save(&value)
     }
@@ -429,18 +502,6 @@ pub mod commands {
             .calibration_recording
             .store(false, std::sync::atomic::Ordering::Relaxed);
         settings::save(&value)
-    }
-    #[tauri::command]
-    pub fn check_update() -> Result<Option<updater::UpdateInfo>, AppError> {
-        updater::check(env!("CARGO_PKG_VERSION"))
-    }
-    #[tauri::command]
-    pub fn install_update(
-        download_url: String,
-        sha256_url: String,
-        asset_name: String,
-    ) -> Result<(), AppError> {
-        updater::download_and_install(&download_url, &sha256_url, &asset_name)
     }
     #[tauri::command]
     pub fn get_local_ip() -> Result<String, AppError> {
@@ -497,6 +558,8 @@ pub fn run() {
         }
     });
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState { ..state })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
@@ -511,8 +574,6 @@ pub fn run() {
             commands::calibrate_neutral,
             commands::set_calibration_recording,
             commands::calibrate_reset,
-            commands::check_update,
-            commands::install_update,
             commands::get_local_ip
         ])
         .run(tauri::generate_context!())

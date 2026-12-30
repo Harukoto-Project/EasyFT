@@ -40,7 +40,7 @@ impl AppError {
             "FfmpegNotFound",
             "FFmpegが見つかりません",
             "同梱ファイルまたは実行ファイルを確認できません。",
-            "scripts/download-ffmpeg.ps1を実行してFFmpegを配置してください。",
+            "EasyFTを再インストールして、同梱ファイルを復元してください。",
         )
     }
     pub fn ffmpeg_crashed() -> Self {
@@ -81,6 +81,14 @@ impl AppError {
             "Live Linkデータがありません",
             "設定時間内にLive Link Faceのパケットを受信しませんでした。",
             "iPhoneとPCのネットワーク、Live Link Faceの送信先IPとポートを確認してください。",
+        )
+    }
+    pub fn livelink_socket_error(cause: &str) -> Self {
+        Self::new(
+            "LiveLinkSocketError",
+            "Live Link受信を継続できません",
+            cause,
+            "ネットワークアダプターとUDPポートを確認して再試行してください。",
         )
     }
     pub fn osc_disabled() -> Self {

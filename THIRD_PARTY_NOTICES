@@ -8,7 +8,7 @@ EasyFT uses the following third-party software. Versions are the versions select
 - Tauri 2.13.1: Apache-2.0 OR MIT. Copyright The Tauri Programme within The Commons Conservancy and Tauri contributors.
 - rosc 0.10.1: MIT. Copyright rosc contributors.
 - mdns-sd 0.11.5: MIT. Copyright mdns-sd contributors.
-- virtualcam 0.1.1: MIT. Copyright virtualcam contributors.
+- virtualcam 0.1.1: Apache-2.0. Copyright virtualcam contributors.
 - reqwest 0.12.28: MIT OR Apache-2.0. Copyright Sean McArthur and reqwest contributors.
 - image 0.25.10: MIT OR Apache-2.0. Copyright the image-rs contributors.
 - serde 1.x: MIT OR Apache-2.0. Copyright David Tolnay and serde contributors.
@@ -24,8 +24,12 @@ EasyFT uses the following third-party software. Versions are the versions select
 
 ## FFmpeg
 
-Windows builds bundle ffmpeg.exe and ffprobe.exe from the FFmpeg essentials build distributed by Gyan. FFmpeg is licensed under LGPL 2.1 or later by default; builds that include GPL components are subject to GPL terms. The downloaded build's configuration and included components determine the applicable terms. Users redistributing the bundled binaries must provide the corresponding license texts, notices, and source offer or source code required by that exact build, and must comply with Gyan's distribution terms. The build currently uses the essentials package; inspect its build configuration before redistribution. FFmpeg is a separate work and is not covered by EasyFT's license.
+Windows builds bundle ffmpeg.exe and ffprobe.exe from GyanD/codexffmpeg 8.0.1 essentials build, downloaded from https://github.com/GyanD/codexffmpeg/releases/tag/8.0.1. This build enables GPLv3 components (`--enable-gpl --enable-version3`) and is distributed under GPL-3.0. FFmpeg source is available at https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d; the exact GPL-3.0 license text is included at LICENSES/GPL-3.0.txt. Gyan build scripts and configuration are available in the codexffmpeg repository. FFmpeg is executed as a separate process and is not covered by EasyFT's Apache-2.0 license.
+
+## EzCam
+
+The RTSP and virtual camera integration in src-tauri/src/rtsp.rs reuses FFmpeg command arguments, low-latency options, ffprobe dimension discovery, and virtualcam output handling from Harukotokoto/EzCam (https://github.com/Harukotokoto/EzCam). No other EzCam source is incorporated. The reused project code is distributed under Apache-2.0.
 
 ## License texts
 
-The applicable MIT, Apache-2.0, ISC, SIL OFL 1.1, LGPL, and GPL license texts are available from the corresponding upstream projects and are included with or linked by their package distributions. For exact transitive versions and metadata, consult src-tauri/Cargo.lock and pnpm-lock.yaml.
+The applicable Apache-2.0 and GPL-3.0 license texts are included with the application. For exact transitive versions and metadata, consult src-tauri/Cargo.lock and pnpm-lock.yaml.

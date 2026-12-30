@@ -20,6 +20,8 @@ pub struct LiveLinkStatus {
     pub port_in_use: bool,
     pub sending_parameter_count: usize,
     pub state: String,
+    pub invalid_packets: u64,
+    pub send_error: Option<String>,
 }
 
 pub fn spawn_listener(
@@ -102,7 +104,11 @@ pub fn parse_livelink_packet(data: &[u8]) -> Result<LiveLinkFrame, AppError> {
         Some(part)
     }
     fn string(data: &[u8], pos: &mut usize) -> Option<String> {
-        let len = *take(data, pos, 1)?.first()? as usize;
+        let raw_len: [u8; 4] = take(data, pos, 4)?.try_into().ok()?;
+        let len = u32::from_be_bytes(raw_len) as usize;
+        if len > 1024 {
+            return None;
+        }
         String::from_utf8(take(data, pos, len)?.to_vec()).ok()
     }
     fn i32v(data: &[u8], pos: &mut usize) -> Option<i32> {
@@ -112,6 +118,9 @@ pub fn parse_livelink_packet(data: &[u8]) -> Result<LiveLinkFrame, AppError> {
         .ok_or_else(AppError::livelink_no_data)?
         .first()
         .ok_or_else(AppError::livelink_no_data)?;
+    if version != 6 {
+        return Err(AppError::livelink_no_data());
+    }
     let device_id = string(data, &mut pos).ok_or_else(AppError::livelink_no_data)?;
     let subject_name = string(data, &mut pos).ok_or_else(AppError::livelink_no_data)?;
     let frame = i32v(data, &mut pos).ok_or_else(AppError::livelink_no_data)?;
@@ -122,7 +131,7 @@ pub fn parse_livelink_packet(data: &[u8]) -> Result<LiveLinkFrame, AppError> {
         .ok_or_else(AppError::livelink_no_data)?
         .first()
         .ok_or_else(AppError::livelink_no_data)? as usize;
-    if count < 52 {
+    if count != 61 {
         return Err(AppError::livelink_no_data());
     }
     let mut blendshapes = Vec::with_capacity(count);
@@ -135,6 +144,9 @@ pub fn parse_livelink_packet(data: &[u8]) -> Result<LiveLinkFrame, AppError> {
             return Err(AppError::livelink_no_data());
         }
         blendshapes.push(value);
+    }
+    if pos != data.len() {
+        return Err(AppError::livelink_no_data());
     }
     Ok(LiveLinkFrame {
         version,
@@ -153,24 +165,37 @@ pub struct LiveLinkListener {
     last_data: Option<Instant>,
     received: u64,
     started: Instant,
+    invalid_packets: u64,
 }
 impl LiveLinkListener {
     pub fn bind(port: u16) -> Result<Self, AppError> {
-        let socket =
-            UdpSocket::bind(("0.0.0.0", port)).map_err(|_| AppError::livelink_port_in_use())?;
+        let socket = UdpSocket::bind(("0.0.0.0", port)).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AddrInUse {
+                AppError::livelink_port_in_use()
+            } else {
+                AppError::livelink_socket_error(&error.to_string())
+            }
+        })?;
         let _ = socket.set_read_timeout(Some(Duration::from_millis(250)));
         Ok(Self {
             socket,
             last_data: None,
             received: 0,
             started: Instant::now(),
+            invalid_packets: 0,
         })
     }
     pub fn receive(&mut self) -> Result<Option<LiveLinkFrame>, AppError> {
         let mut buf = [0u8; 4096];
         match self.socket.recv(&mut buf) {
             Ok(size) => {
-                let parsed = parse_livelink_packet(&buf[..size])?;
+                let parsed = match parse_livelink_packet(&buf[..size]) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        self.invalid_packets += 1;
+                        return Ok(None);
+                    }
+                };
                 self.last_data = Some(Instant::now());
                 self.received += 1;
                 Ok(Some(parsed))
@@ -189,7 +214,7 @@ impl LiveLinkListener {
                     Ok(None)
                 }
             }
-            Err(_) => Err(AppError::livelink_no_data()),
+            Err(error) => Err(AppError::livelink_socket_error(&error.to_string())),
         }
     }
     pub fn fps(&self) -> f32 {
@@ -202,13 +227,21 @@ impl LiveLinkListener {
             .map(|address| address.port())
             .map_err(|_| AppError::livelink_no_data())
     }
+
+    pub fn invalid_packets(&self) -> u64 {
+        self.invalid_packets
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     fn packet(count: u8) -> Vec<u8> {
-        let mut v = vec![1, 1, b'd', 1, b's'];
+        let mut v = vec![6];
+        v.extend(1u32.to_be_bytes());
+        v.push(b'd');
+        v.extend(1u32.to_be_bytes());
+        v.push(b's');
         for n in [2i32, 0, 60, 1] {
             v.extend(n.to_be_bytes());
         }
@@ -228,5 +261,15 @@ mod tests {
         assert!(parse_livelink_packet(&[]).is_err());
         assert!(parse_livelink_packet(&packet(51)).is_err());
         assert!(parse_livelink_packet(&packet(61)[..30]).is_err());
+    }
+
+    #[test]
+    fn rejects_trailing_data_and_unsupported_version() {
+        let mut trailing = packet(61);
+        trailing.push(0);
+        assert!(parse_livelink_packet(&trailing).is_err());
+        let mut unsupported = packet(61);
+        unsupported[0] = 7;
+        assert!(parse_livelink_packet(&unsupported).is_err());
     }
 }

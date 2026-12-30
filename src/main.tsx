@@ -3,6 +3,8 @@ import '@fontsource/biz-udpgothic/700.css';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
+import { check, type Update as TauriUpdate } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 import {
   Activity,
   Camera,
@@ -35,7 +37,9 @@ type Settings = {
 };
 type Status = {
   rtsp_running: boolean;
+  rtsp_error: string | null;
   livelink_running: boolean;
+  livelink_listening: boolean;
   rtsp_fps: number;
   livelink_fps: number;
   osc_available: boolean;
@@ -43,6 +47,7 @@ type Status = {
   sending_parameter_count: number;
   livelink_state: string;
   livelink_error: string | null;
+  send_error: string | null;
 };
 type AppError = { code: string; title: string; cause: string; action: string };
 type Update = {
@@ -53,6 +58,36 @@ type Update = {
   download_url: string;
   sha256_url: string;
 };
+function toAppError(reason: unknown): AppError {
+  let value: unknown = reason;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {
+        code: 'ActionError',
+        title: '操作を完了できません',
+        cause: String(value),
+        action: '設定と接続状態を確認して再試行してください。',
+      };
+    }
+  }
+  if (
+    value &&
+    typeof value === 'object' &&
+    'title' in value &&
+    'cause' in value &&
+    'action' in value
+  ) {
+    return value as AppError;
+  }
+  return {
+    code: 'ActionError',
+    title: '操作を完了できません',
+    cause: String(reason),
+    action: '設定と接続状態を確認して再試行してください。',
+  };
+}
 const defaults: Settings = {
   rtsp_url: '',
   rotation: 'none',
@@ -148,7 +183,9 @@ const mockMode = new URLSearchParams(window.location.search).get('mock');
 const preview = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#242424"/><rect x="120" y="35" width="400" height="290" rx="8" fill="#353535"/><ellipse cx="320" cy="170" rx="90" ry="112" fill="#bda18b"/><path d="M230 142q90-120 180 0" fill="#282321"/><ellipse cx="285" cy="170" rx="8" ry="5" fill="#191919"/><ellipse cx="355" cy="170" rx="8" ry="5" fill="#191919"/><path d="M292 222q28 22 56 0" fill="none" stroke="#573c38" stroke-width="5"/></svg>')}`;
 const mockStatus: Status = {
   rtsp_running: mockMode === 'normal',
+  rtsp_error: null,
   livelink_running: mockMode === 'normal',
+  livelink_listening: mockMode === 'normal',
   rtsp_fps: mockMode === 'normal' ? 30 : 0,
   livelink_fps: mockMode === 'normal' ? 60 : 0,
   osc_available: mockMode === 'normal',
@@ -156,13 +193,16 @@ const mockStatus: Status = {
   sending_parameter_count: mockMode === 'normal' ? 42 : 0,
   livelink_state: mockMode === 'error' ? 'データ未受信' : '停止中',
   livelink_error: mockMode === 'error' ? 'LiveLinkNoData' : null,
+  send_error: null,
 };
 function App() {
   const [settings, setSettings] = useState(defaults);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [status, setStatus] = useState<Status>({
     rtsp_running: false,
+    rtsp_error: null,
     livelink_running: false,
+    livelink_listening: false,
     rtsp_fps: 0,
     livelink_fps: 0,
     osc_available: false,
@@ -170,6 +210,7 @@ function App() {
     sending_parameter_count: 0,
     livelink_state: '停止中',
     livelink_error: null,
+    send_error: null,
   });
   const [page, setPage] = useState('概要');
   const [error, setError] = useState<AppError | null>(null);
@@ -177,8 +218,10 @@ function App() {
   const [ip, setIp] = useState('');
   const [previewSrc, setPreviewSrc] = useState('');
   const [update, setUpdate] = useState<Update | null>(null);
+  const [pendingUpdate, setPendingUpdate] = useState<TauriUpdate | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [recording, setRecording] = useState(false);
   const call = useCallback(
     async <T,>(command: string, args?: Record<string, unknown>): Promise<T> =>
       invoke<T>(command, args),
@@ -200,13 +243,15 @@ function App() {
     }
     try {
       setStatus(await call<Status>('get_status'));
-      setSettings(await call<Settings>('get_settings'));
-      setSettingsLoaded(true);
+      if (!settingsLoaded) {
+        setSettings(await call<Settings>('get_settings'));
+        setSettingsLoaded(true);
+      }
       setPreviewSrc((await call<string | null>('get_preview_frame')) ?? '');
     } catch (reason) {
       setMessage(String(reason));
     }
-  }, [call]);
+  }, [call, settingsLoaded]);
   useEffect(() => {
     void refresh();
     if (!isTauri) {
@@ -228,9 +273,27 @@ function App() {
     void call<string>('get_local_ip')
       .then(setIp)
       .catch(() => undefined);
-    void call<Update | null>('check_update')
-      .then(setUpdate)
-      .catch(() => undefined);
+    void check()
+      .then((found) => {
+        setPendingUpdate(found);
+        setUpdate(
+          found
+            ? {
+                version: found.version,
+                release_url: `https://github.com/Harukoto-Project/EasyFT/releases/tag/v${found.version}`,
+                notes: found.body ?? '',
+                asset_name: '',
+                download_url: '',
+                sha256_url: '',
+              }
+            : null,
+        );
+      })
+      .catch(() =>
+        setMessage(
+          '更新を確認できません。ネットワーク接続を確認して再試行してください。',
+        ),
+      );
     return () => window.clearInterval(timer);
   }, [call, refresh]);
   useEffect(() => {
@@ -249,7 +312,7 @@ function App() {
       try {
         await call<void>('save_settings', { value: next });
       } catch (reason) {
-        setMessage(String(reason));
+        setError(toAppError(reason));
       }
   };
   const action = async (run: () => Promise<unknown>, done?: string) => {
@@ -260,24 +323,7 @@ function App() {
       if (done) setMessage(done);
       await refresh();
     } catch (reason) {
-      const parsed =
-        typeof reason === 'string'
-          ? (() => {
-              try {
-                return JSON.parse(reason) as AppError;
-              } catch {
-                return null;
-              }
-            })()
-          : null;
-      setError(
-        parsed ?? {
-          code: 'ActionError',
-          title: '操作を完了できません',
-          cause: String(reason),
-          action: '設定と接続状態を確認して再試行してください。',
-        },
-      );
+      setError(toAppError(reason));
     } finally {
       setBusy(false);
     }
@@ -290,7 +336,7 @@ function App() {
     );
   const toggleLive = () =>
     action(() =>
-      status.livelink_running
+      status.livelink_listening
         ? call('stop_livelink')
         : call('start_livelink', { port: settings.livelink_port }),
     );
@@ -308,24 +354,33 @@ function App() {
           ? 'キャリブレーションをリセットしました'
           : undefined,
     );
-  const recording = message === 'recording';
   const checkUpdate = () =>
     action(async () => {
-      const result = isTauri ? await call<Update | null>('check_update') : null;
-      setUpdate(result);
+      const result = isTauri ? await check() : null;
+      setPendingUpdate(result);
+      setUpdate(
+        result
+          ? {
+              version: result.version,
+              release_url: `https://github.com/Harukoto-Project/EasyFT/releases/tag/v${result.version}`,
+              notes: result.body ?? '',
+              asset_name: '',
+              download_url: '',
+              sha256_url: '',
+            }
+          : null,
+      );
       if (!result) setMessage('最新バージョンを使用しています');
     }, '更新を確認しました');
   const installUpdate = () =>
     update &&
-    action(
-      () =>
-        call('install_update', {
-          downloadUrl: update.download_url,
-          sha256Url: update.sha256_url,
-          assetName: update.asset_name,
-        }),
-      '更新インストーラーを起動しました',
-    );
+    pendingUpdate &&
+    action(async () => {
+      if (status.rtsp_running) await call('stop_rtsp');
+      if (status.livelink_listening) await call('stop_livelink');
+      await pendingUpdate.downloadAndInstall();
+      await relaunch();
+    }, '更新インストーラーを起動しました');
   const setField = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     void save({ ...settings, [key]: value });
   const nav = [
@@ -379,10 +434,15 @@ function App() {
         className={recording ? 'selected' : ''}
         onClick={() => {
           const next = !recording;
-          setMessage(next ? 'recording' : '');
+          setRecording(next);
           if (isTauri)
             void action(() =>
-              call('set_calibration_recording', { enabled: next }),
+              call('set_calibration_recording', { enabled: next }).catch(
+                (reason) => {
+                  setRecording(!next);
+                  throw reason;
+                },
+              ),
             );
         }}
       >
@@ -412,6 +472,7 @@ function App() {
             <button
               key={name}
               className={page === name ? 'active' : ''}
+              aria-current={page === name ? 'page' : undefined}
               onClick={() => setPage(name)}
             >
               <Icon size={16} strokeWidth={1.5} />
@@ -449,7 +510,11 @@ function App() {
               Activity,
             )}
           </section>
-          {(error || status.livelink_error || status.osc_error) && (
+          {(error ||
+            status.rtsp_error ||
+            status.livelink_error ||
+            status.send_error ||
+            status.osc_error) && (
             <section className="error-area" aria-live="polite">
               {error && (
                 <div>
@@ -462,6 +527,18 @@ function App() {
                   >
                     <X size={16} />
                   </button>
+                </div>
+              )}
+              {status.rtsp_error && (
+                <div>
+                  <strong>
+                    {status.rtsp_error === 'VirtualCamInUse'
+                      ? '仮想カメラを使用中です'
+                      : status.rtsp_error === 'VirtualCamNotRegistered'
+                        ? '仮想カメラが見つかりません'
+                        : 'RTSP映像を取得できません'}
+                  </strong>
+                  <p>接続状態と設定を確認してから再試行してください。</p>
                 </div>
               )}
               {status.livelink_error && (
@@ -482,6 +559,12 @@ function App() {
                   <p>
                     VRChatのOSCを有効にしてアバターを読み込み、再検出してください。
                   </p>
+                </div>
+              )}
+              {status.send_error && (
+                <div>
+                  <strong>OSC送信に失敗しました</strong>
+                  <p>VRChatのOSC設定と送信先ポートを確認してください。</p>
                 </div>
               )}
             </section>
@@ -577,11 +660,13 @@ function App() {
                   />
                 </label>
                 <button
-                  className={status.livelink_running ? 'secondary' : 'primary'}
+                  className={
+                    status.livelink_listening ? 'secondary' : 'primary'
+                  }
                   onClick={() => void toggleLive()}
                   disabled={busy}
                 >
-                  {status.livelink_running ? '停止' : '開始'}
+                  {status.livelink_listening ? '停止' : '開始'}
                 </button>
               </div>
               <div className="parameter-stats">
@@ -753,12 +838,8 @@ function App() {
             <h2>アプリ</h2>
             <label className="field">
               言語
-              <select
-                value={settings.language}
-                onChange={(e) => setField('language', e.target.value)}
-              >
+              <select value="ja" disabled aria-label="表示言語">
                 <option value="ja">日本語</option>
-                <option value="en">English</option>
               </select>
             </label>
             <div className="version-row">
@@ -835,7 +916,16 @@ function App() {
           </button>
         </section>
       )}
-      {message && message !== 'recording' && (
+      {error && page !== '概要' && (
+        <section className="error-area" aria-live="polite">
+          <div>
+            <strong>{error.title}</strong>
+            <p>{error.cause}</p>
+            <p>{error.action}</p>
+          </div>
+        </section>
+      )}
+      {message && (
         <div className="toast" role="status">
           {message}
           <button onClick={() => setMessage('')} aria-label="閉じる">

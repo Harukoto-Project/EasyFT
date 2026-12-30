@@ -17,12 +17,32 @@ pub struct RtspStatus {
     pub running: bool,
     pub fps: f32,
     pub preview: Option<String>,
+    pub error: Option<String>,
+}
+
+#[cfg(windows)]
+struct ChildCleanup(std::process::Child);
+
+#[cfg(windows)]
+impl Drop for ChildCleanup {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }
 
 pub fn preview_data_url(frame: &[u8], width: u32, height: u32) -> Result<String, AppError> {
+    let source = image::RgbImage::from_raw(width, height, frame.to_vec())
+        .ok_or_else(AppError::rtsp_connect_failed)?;
+    let scaled = image::imageops::thumbnail(&source, 640, 360);
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 75)
-        .write_image(frame, width, height, image::ExtendedColorType::Rgb8)
+        .write_image(
+            scaled.as_raw(),
+            scaled.width(),
+            scaled.height(),
+            image::ExtendedColorType::Rgb8,
+        )
         .map_err(|_| AppError::rtsp_connect_failed())?;
     Ok(format!(
         "data:image/jpeg;base64,{}",
@@ -82,6 +102,7 @@ pub fn platform_unavailable() -> Result<(), AppError> {
 #[cfg(windows)]
 pub fn run(
     url: String,
+    ffmpeg_path: std::path::PathBuf,
     low_latency: bool,
     rotation: std::sync::Arc<std::sync::Mutex<String>>,
     flip: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -95,35 +116,41 @@ pub fn run(
         thread,
         time::{Duration, Instant},
     };
-    use virtualcam::{Camera, PixelFormat};
+    use virtualcam::{Camera, PixelFormat, VirtualCamError};
     const CREATE_NO_WINDOW: u32 = 0x08000000;
-    let probe = Command::new("ffprobe")
-        .args([
-            "-v",
-            "error",
-            "-rtsp_transport",
-            "tcp",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height",
-            "-of",
-            "csv=p=0",
-            &url,
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|_| AppError::ffmpeg_not_found())?;
+    let probe_path = ffmpeg_path.with_file_name("ffprobe.exe");
+    let probe = Command::new(if probe_path.is_file() {
+        probe_path.as_os_str()
+    } else {
+        std::ffi::OsStr::new("ffprobe")
+    })
+    .args([
+        "-v",
+        "error",
+        "-rtsp_transport",
+        "tcp",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height",
+        "-of",
+        "csv=p=0",
+        &url,
+    ])
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .creation_flags(CREATE_NO_WINDOW)
+    .spawn()
+    .map_err(|_| AppError::ffmpeg_not_found())?;
     let start = Instant::now();
-    let mut probe = probe;
+    let mut probe = ChildCleanup(probe);
     loop {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            let _ = probe.kill();
+            let _ = probe.0.kill();
             return Ok(());
         }
         if probe
+            .0
             .try_wait()
             .map_err(|_| AppError::rtsp_connect_failed())?
             .is_some()
@@ -131,18 +158,19 @@ pub fn run(
             break;
         }
         if start.elapsed() >= Duration::from_secs(15) {
-            let _ = probe.kill();
+            let _ = probe.0.kill();
             return Err(AppError::rtsp_connect_failed());
         }
         thread::sleep(Duration::from_millis(50));
     }
     let mut output = String::new();
-    if let Some(mut stdout) = probe.stdout.take() {
+    if let Some(mut stdout) = probe.0.stdout.take() {
         stdout
             .read_to_string(&mut output)
             .map_err(|_| AppError::rtsp_connect_failed())?;
     }
     if !probe
+        .0
         .wait()
         .map_err(|_| AppError::rtsp_connect_failed())?
         .success()
@@ -168,6 +196,9 @@ pub fn run(
         "-an",
         "-sn",
         "-dn",
+        "-nostats",
+        "-loglevel",
+        "warning",
         "-f",
         "rawvideo",
         "-pix_fmt",
@@ -193,20 +224,32 @@ pub fn run(
             ],
         );
     }
-    let mut child = Command::new("ffmpeg")
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|_| AppError::ffmpeg_not_found())?;
-    let mut stdout = child.stdout.take().ok_or_else(AppError::ffmpeg_crashed)?;
-    let mut stderr = child.stderr.take().ok_or_else(AppError::ffmpeg_crashed)?;
+    let child = Command::new(if ffmpeg_path.is_file() {
+        ffmpeg_path.as_os_str()
+    } else {
+        std::ffi::OsStr::new("ffmpeg")
+    })
+    .args(args)
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .creation_flags(CREATE_NO_WINDOW)
+    .spawn()
+    .map_err(|_| AppError::ffmpeg_not_found())?;
+    let mut child = ChildCleanup(child);
+    let mut stdout = child.0.stdout.take().ok_or_else(AppError::ffmpeg_crashed)?;
+    let stderr = child.0.stderr.take().ok_or_else(AppError::ffmpeg_crashed)?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     let error_reader = thread::spawn(move || {
-        let mut text = String::new();
-        let _ = stderr.read_to_string(&mut text);
-        let _ = tx.send(text);
+        let mut recent = std::collections::VecDeque::with_capacity(32);
+        for line in std::io::BufRead::lines(std::io::BufReader::new(stderr))
+            .map_while(std::result::Result::ok)
+        {
+            if recent.len() == 32 {
+                recent.pop_front();
+            }
+            recent.push_back(line);
+        }
+        let _ = tx.send(recent.into_iter().collect::<Vec<_>>().join("\n"));
     });
     let mut camera: Option<Camera> = None;
     let mut count = 0u64;
@@ -223,17 +266,26 @@ pub fn run(
         }
     });
     let mut frame = vec![0u8; frame_size];
+    let mut last_frame = Instant::now();
     loop {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            let _ = child.kill();
+            let _ = child.0.kill();
             break;
         }
-        match frame_rx.recv_timeout(Duration::from_secs(8)) {
-            Ok(data) => frame = data,
+        match frame_rx.recv_timeout(Duration::from_millis(250)) {
+            Ok(data) => {
+                frame = data;
+                last_frame = Instant::now();
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                if last_frame.elapsed() < Duration::from_secs(8) =>
+            {
+                continue
+            }
             Err(_) => {
                 let details = rx.try_recv().unwrap_or_default();
-                let _ = child.kill();
-                let _ = child.wait();
+                let _ = child.0.kill();
+                let _ = child.0.wait();
                 let _ = error_reader.join();
                 return Err(AppError::new(
                     "FfmpegCrashed",
@@ -261,26 +313,27 @@ pub fn run(
                 Camera::builder(out_w as u32, out_h as u32, 30.0)
                     .format(PixelFormat::RGB)
                     .build()
-                    .map_err(|e| {
-                        let m = e.to_string();
-                        if m.to_ascii_lowercase().contains("use") {
-                            AppError::virtualcam_in_use()
-                        } else {
-                            AppError::virtualcam_not_registered()
-                        }
+                    .map_err(|error| match error {
+                        VirtualCamError::DeviceInUse(_) => AppError::virtualcam_in_use(),
+                        _ => AppError::virtualcam_not_registered(),
                     })?,
             );
         }
         if let Some(cam) = camera.as_mut() {
-            cam.send(&transformed)
-                .map_err(|_| AppError::virtualcam_in_use())?;
+            cam.send(&transformed).map_err(|error| match error {
+                VirtualCamError::DeviceInUse(_) => AppError::virtualcam_in_use(),
+                _ => AppError::virtualcam_not_registered(),
+            })?;
             cam.sleep_until_next_frame();
         }
         count += 1;
-        if let Ok(preview) = preview_data_url(&transformed, out_w as u32, out_h as u32) {
-            if let Ok(mut s) = status.lock() {
-                s.preview = Some(preview);
-                s.running = true;
+        if count.is_multiple_of(5) {
+            if let Ok(preview) = preview_data_url(&transformed, out_w as u32, out_h as u32) {
+                if let Ok(mut s) = status.lock() {
+                    s.preview = Some(preview);
+                    s.running = true;
+                    s.error = None;
+                }
             }
         }
         if fps_start.elapsed() >= Duration::from_secs(1) {
@@ -296,7 +349,7 @@ pub fn run(
         s.fps = 0.0;
         s.preview = None;
     }
-    let _ = child.wait();
+    let _ = child.0.wait();
     let _ = error_reader.join();
     Ok(())
 }

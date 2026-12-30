@@ -13,6 +13,16 @@ pub fn send(
     avatar: &AvatarParameterSet,
 ) -> Result<usize, AppError> {
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|_| AppError::osc_disabled())?;
+    send_on(&socket, host, port, values, avatar)
+}
+
+pub fn send_on(
+    socket: &UdpSocket,
+    host: &str,
+    port: u16,
+    values: &BTreeMap<String, f32>,
+    avatar: &AvatarParameterSet,
+) -> Result<usize, AppError> {
     let target = format!("{host}:{port}");
     let messages = osc_messages(values, avatar);
     for message in &messages {
@@ -37,13 +47,22 @@ pub fn discover_oscquery() -> Result<Vec<String>, AppError> {
             Ok(ServiceEvent::ServiceResolved(info)) => {
                 let name = info.get_fullname();
                 if name.starts_with("VRChat-Client-") {
-                    if let Some(host) = info.get_addresses().iter().next() {
-                        endpoints.push(format!("http://{host}:{}", info.get_port()));
+                    if let Some(host) = info
+                        .get_addresses()
+                        .iter()
+                        .find(|address| address.is_loopback())
+                    {
+                        let host_text = if host.is_ipv6() {
+                            format!("[{host}]")
+                        } else {
+                            host.to_string()
+                        };
+                        endpoints.push(format!("http://{host_text}:{}", info.get_port()));
                     }
                 }
             }
             Ok(_) => {}
-            Err(_) => break,
+            Err(_) => continue,
         }
     }
     let _ = daemon.shutdown();
@@ -56,13 +75,38 @@ pub fn discover_oscquery() -> Result<Vec<String>, AppError> {
 
 pub fn fetch_avatar_parameters(endpoint: &str) -> Result<AvatarParameterSet, AppError> {
     let url = format!("{}/avatar/parameters", endpoint.trim_end_matches('/'));
-    let value: serde_json::Value = reqwest::blocking::Client::new()
-        .get(url)
+    let parsed = url::Url::parse(&url).map_err(|_| AppError::osc_disabled())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || !parsed.host().is_some_and(|host| match host {
+            url::Host::Ipv4(address) => address.is_loopback(),
+            url::Host::Ipv6(address) => address.is_loopback(),
+            url::Host::Domain(domain) => domain.eq_ignore_ascii_case("localhost"),
+        })
+    {
+        return Err(AppError::osc_disabled());
+    }
+    let client = reqwest::blocking::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|_| AppError::osc_disabled())?;
+    let response = client
+        .get(url)
         .send()
         .and_then(|r| r.error_for_status())
-        .and_then(|r| r.json())
         .map_err(|_| AppError::osc_disabled())?;
+    if response
+        .content_length()
+        .is_some_and(|length| length > 1_048_576)
+    {
+        return Err(AppError::osc_disabled());
+    }
+    let bytes = response.bytes().map_err(|_| AppError::osc_disabled())?;
+    if bytes.len() > 1_048_576 {
+        return Err(AppError::osc_disabled());
+    }
+    let value: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|_| AppError::osc_disabled())?;
     Ok(crate::unified::parse_oscquery_json(&value))
 }
 

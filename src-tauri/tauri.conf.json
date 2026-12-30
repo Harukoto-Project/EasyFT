@@ -10,6 +10,9 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    },
     "windows": [
       {
         "title": "EasyFT",
@@ -21,11 +24,14 @@
     ]
   },
   "bundle": {
+    "createUpdaterArtifacts": true,
     "active": true,
     "targets": ["msi", "nsis"],
     "resources": [
       "resources/ffmpeg/ffmpeg.exe",
-      "resources/ffmpeg/ffprobe.exe"
+      "resources/ffmpeg/ffprobe.exe",
+      "../THIRD_PARTY_NOTICES",
+      "../LICENSES/GPL-3.0.txt"
     ],
     "icon": [
       "icons/32x32.png",
@@ -36,6 +42,14 @@
     "windows": {
       "wix": { "language": "ja-JP" },
       "nsis": { "languages": ["Japanese", "English"] }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIwQkJFM0QxMTFBMzIyMEEKUldRS0lxTVIwZU83SUoyMDZqSHlaaTZMY2hncm1JTFBwZllza0dxRU4wU3pOb1JIOUxkU1NpWTkK",
+      "endpoints": [
+        "https://github.com/Harukoto-Project/EasyFT/releases/latest/download/latest.json"
+      ]
     }
   }
 }
