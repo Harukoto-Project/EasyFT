@@ -8,6 +8,67 @@ pub mod settings;
 pub mod unified;
 pub mod updater;
 
+#[cfg(any(feature = "desktop", test))]
+fn calibration_from_recording(
+    existing: Option<&settings::Calibration>,
+    min: f32,
+    max: f32,
+    is_head_or_eye: bool,
+) -> settings::Calibration {
+    let neutral = existing
+        .map(|calibration| calibration.neutral)
+        .unwrap_or_else(|| if is_head_or_eye { 0.0 } else { min.min(0.0) });
+    settings::Calibration {
+        neutral,
+        min: min.min(neutral),
+        max: max.max(neutral),
+    }
+}
+
+#[cfg(test)]
+mod calibration_tests {
+    use super::{calibration_from_recording, settings::Calibration};
+
+    #[test]
+    fn recording_replaces_range_and_preserves_neutral() {
+        let existing = Calibration {
+            neutral: 0.35,
+            min: 0.0,
+            max: 1.0,
+        };
+
+        let updated = calibration_from_recording(Some(&existing), 0.1, 0.6, false);
+
+        assert_eq!(updated.neutral, 0.35);
+        assert_eq!(updated.min, 0.1);
+        assert_eq!(updated.max, 0.6);
+    }
+
+    #[test]
+    fn recording_keeps_neutral_when_it_is_outside_observed_range() {
+        let below = Calibration {
+            neutral: 0.8,
+            min: 0.0,
+            max: 1.0,
+        };
+        let above = Calibration {
+            neutral: 0.1,
+            min: 0.0,
+            max: 1.0,
+        };
+
+        let below_range = calibration_from_recording(Some(&below), 0.0, 0.6, false);
+        let above_range = calibration_from_recording(Some(&above), 0.2, 0.6, false);
+
+        assert_eq!(below_range.neutral, 0.8);
+        assert_eq!(below_range.min, 0.0);
+        assert_eq!(below_range.max, 0.8);
+        assert_eq!(above_range.neutral, 0.1);
+        assert_eq!(above_range.min, 0.1);
+        assert_eq!(above_range.max, 0.6);
+    }
+}
+
 #[cfg(feature = "desktop")]
 use error::AppError;
 #[cfg(feature = "desktop")]
@@ -678,18 +739,13 @@ pub mod commands {
             for (name, (min, max)) in observed {
                 if max - min >= 0.02 {
                     let is_head_or_eye = unified::HEAD_EYE_NAMES.contains(&name.as_str());
-                    let neutral = if is_head_or_eye { 0.0 } else { min.min(0.0) };
-                    let calibration =
-                        value
-                            .calibration
-                            .entry(name)
-                            .or_insert(settings::Calibration {
-                                neutral,
-                                min: min.min(neutral),
-                                max: max.max(neutral),
-                            });
-                    calibration.min = calibration.min.min(min).min(calibration.neutral);
-                    calibration.max = calibration.max.max(max).max(calibration.neutral);
+                    let calibration = calibration_from_recording(
+                        value.calibration.get(&name),
+                        min,
+                        max,
+                        is_head_or_eye,
+                    );
+                    value.calibration.insert(name, calibration);
                 }
             }
             settings::save(&value)?;
