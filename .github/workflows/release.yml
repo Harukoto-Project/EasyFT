@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Resolve release metadata
+        shell: pwsh
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $cargo = cargo metadata --manifest-path src-tauri/Cargo.toml --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($cargo.packages | Where-Object { $_.name -eq 'easyft' } | Select-Object -First 1).version
+          $tauri = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($version -ne $tauri.version) { throw "Cargo.toml and tauri.conf.json versions differ" }
+          $tag = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { "pr-$env:PR_NUMBER" } elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $tag -ne "v$version") { throw "Tag $tag does not match version $version" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Format check
+        run: pnpm format:check
+      - name: Build web frontend
+        run: pnpm build:web
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          ./scripts/download-ffmpeg.ps1
+          if (!(Test-Path src-tauri/resources/ffmpeg/ffmpeg.exe) -or !(Test-Path src-tauri/resources/ffmpeg/ffprobe.exe)) { throw 'FFmpeg resources are missing' }
+      - name: Rust format
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - name: Rust clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --features desktop -- -D warnings
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build Windows installers
+        run: pnpm build
+      - name: Collect installers and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*.msi' -or $_.Name -like '*-setup.exe' })
+          if ($files.Count -eq 0) { throw 'No MSI or NSIS installer was generated' }
+          foreach ($file in $files) {
+            Copy-Item $file.FullName dist-release
+            $target = Join-Path dist-release $file.Name
+            $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Set-Content -Encoding ascii "$target.sha256"
+          }
+      - name: Upload pull request artifacts
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyFT-${{ env.VERSION }}-windows-x64
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish pull request prerelease
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tag="$RELEASE_TAG"
+          notes="${PR_TITLE}
+          ${PR_URL}
+          ${PR_COMMIT}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist-release/* --clobber
+            gh release edit "$tag" --draft=false --prerelease --latest=false --title "EasyFT $VERSION ($tag)" --notes "$notes"
+          else
+            gh release create "$tag" dist-release/* --target "$PR_COMMIT" --prerelease --latest=false --title "EasyFT $VERSION ($tag)" --notes "$notes"
+          fi
+      - name: Publish version tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--generate-notes)
+          case "$GITHUB_REF_NAME" in
+            *-*) flags+=(--prerelease --latest=false) ;;
+            *) flags+=(--latest) ;;
+          esac
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist-release/* --clobber
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+            else
+              gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" dist-release/* --title "EasyFT $VERSION" "${flags[@]}"
+          fi
