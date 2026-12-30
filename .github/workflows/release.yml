@@ -94,24 +94,6 @@ jobs:
           }
           $updaterFiles = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -eq 'latest.json' -or $_.Extension -eq '.sig' })
           foreach ($file in $updaterFiles) { Copy-Item $file.FullName dist-release }
-          $setup = Get-ChildItem dist-release -File | Where-Object { $_.Name -like '*-setup.exe' } | Select-Object -First 1
-          if ($setup) {
-            $signature = "$($setup.FullName).sig"
-            if (Test-Path $signature) {
-              $manifest = @{
-                version = $env:VERSION
-                notes = '署名付きWindowsインストーラー'
-                pub_date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-                platforms = @{
-                  'windows-x86_64' = @{
-                    url = "https://github.com/Harukoto-Project/EasyFT/releases/download/v$env:VERSION/$($setup.Name)"
-                    signature = (Get-Content $signature -Raw).Trim()
-                  }
-                }
-              }
-              $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 dist-release/latest.json
-            }
-          }
       - name: Upload pull request artifacts
         if: github.event_name == 'pull_request' && success()
         uses: actions/upload-artifact@v4
@@ -122,6 +104,7 @@ jobs:
           retention-days: 14
   signed-build:
     if: github.ref_type == 'tag'
+    needs: release
     runs-on: windows-latest
     environment: release
     permissions:
@@ -154,8 +137,21 @@ jobs:
           foreach ($file in $files) {
             if (!(Test-Path "$($file.FullName).sig")) { throw "Signature is missing for $($file.Name)" }
           }
-          $manifest = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -eq 'latest.json' })
-          if ($manifest.Count -eq 0) { throw 'Signed updater manifest is missing' }
+          $setup = $files | Select-Object -First 1
+          $signature = "$($setup.FullName).sig"
+          $manifest = @{
+            version = $env:GITHUB_REF_NAME.TrimStart('v')
+            notes = '署名付きWindowsインストーラー'
+            pub_date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = @{
+              'windows-x86_64' = @{
+                url = "https://github.com/Harukoto-Project/EasyFT/releases/download/$env:GITHUB_REF_NAME/$($setup.Name)"
+                signature = (Get-Content $signature -Raw).Trim()
+              }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 src-tauri/target/release/bundle/latest.json
+          if (!(Test-Path src-tauri/target/release/bundle/latest.json)) { throw 'Signed updater manifest was not generated' }
       - name: Collect signed installers and checksums
         shell: pwsh
         run: |
@@ -179,7 +175,6 @@ jobs:
     if: github.ref_type == 'tag'
     needs: signed-build
     runs-on: ubuntu-latest
-    environment: release
     permissions:
       contents: write
     steps:

@@ -677,18 +677,19 @@ pub mod commands {
                 .map_err(|_| AppError::settings("設定ロックを取得できません。"))?;
             for (name, (min, max)) in observed {
                 if max - min >= 0.02 {
+                    let is_head_or_eye = unified::HEAD_EYE_NAMES.contains(&name.as_str());
+                    let neutral = if is_head_or_eye { 0.0 } else { min.min(0.0) };
                     let calibration =
                         value
                             .calibration
                             .entry(name)
                             .or_insert(settings::Calibration {
-                                neutral: (min + max) * 0.5,
-                                min,
-                                max,
+                                neutral,
+                                min: min.min(neutral),
+                                max: max.max(neutral),
                             });
-                    calibration.min = min;
-                    calibration.max = max;
-                    calibration.neutral = calibration.neutral.clamp(min, max);
+                    calibration.min = calibration.min.min(min).min(calibration.neutral);
+                    calibration.max = calibration.max.max(max).max(calibration.neutral);
                 }
             }
             settings::save(&value)?;
