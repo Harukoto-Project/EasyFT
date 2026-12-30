@@ -1,0 +1,195 @@
+name: Release
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Resolve release metadata
+        shell: pwsh
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $cargo = cargo metadata --manifest-path src-tauri/Cargo.toml --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($cargo.packages | Where-Object { $_.name -eq 'easyft' } | Select-Object -First 1).version
+          $tauri = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($version -ne $tauri.version) { throw "Cargo.toml and tauri.conf.json versions differ" }
+          $tag = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { "pr-$env:PR_NUMBER" } elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $tag -ne "v$version") { throw "Tag $tag does not match version $version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            git fetch origin main --no-tags
+            git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+            if ($LASTEXITCODE -ne 0) { throw 'Release tag commit is not contained in main' }
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Format check
+        run: pnpm format:check
+      - name: Build web frontend
+        run: pnpm build:web
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          ./scripts/download-ffmpeg.ps1
+          if (!(Test-Path src-tauri/resources/ffmpeg/ffmpeg.exe) -or !(Test-Path src-tauri/resources/ffmpeg/ffprobe.exe)) { throw 'FFmpeg resources are missing' }
+      - name: Rust format
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - name: Rust clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --features desktop -- -D warnings
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build Windows installers
+        shell: pwsh
+        run: |
+          pnpm tauri build --features desktop --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Collect installers and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*-setup.exe' })
+          if ($files.Count -eq 0) { throw 'No NSIS installer was generated' }
+          foreach ($file in $files) {
+            Copy-Item $file.FullName dist-release
+            $target = Join-Path dist-release $file.Name
+            $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Set-Content -Encoding ascii "$target.sha256"
+          }
+          $updaterFiles = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -eq 'latest.json' -or $_.Extension -eq '.sig' })
+          foreach ($file in $updaterFiles) { Copy-Item $file.FullName dist-release }
+      - name: Upload pull request artifacts
+        if: github.event_name == 'pull_request' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyFT-windows-x64
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+  signed-build:
+    if: github.ref_type == 'tag'
+    needs: release
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Download FFmpeg
+        shell: pwsh
+        run: ./scripts/download-ffmpeg.ps1
+      - name: Build signed installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm build
+      - name: Verify signed updater output
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*-setup.exe' })
+          if ($files.Count -eq 0) { throw 'No NSIS installer was generated' }
+          foreach ($file in $files) {
+            if (!(Test-Path "$($file.FullName).sig")) { throw "Signature is missing for $($file.Name)" }
+          }
+          $setup = $files | Select-Object -First 1
+          $signature = "$($setup.FullName).sig"
+          $manifest = @{
+            version = $env:GITHUB_REF_NAME.TrimStart('v')
+            notes = '署名付きWindowsインストーラー'
+            pub_date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = @{
+              'windows-x86_64' = @{
+                url = "https://github.com/Harukoto-Project/EasyFT/releases/download/$env:GITHUB_REF_NAME/$($setup.Name)"
+                signature = (Get-Content $signature -Raw).Trim()
+              }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 src-tauri/target/release/bundle/latest.json
+          if (!(Test-Path src-tauri/target/release/bundle/latest.json)) { throw 'Signed updater manifest was not generated' }
+      - name: Collect signed installers and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
+          $files = @(Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object { $_.Name -like '*-setup.exe' -or $_.Name -eq 'latest.json' -or $_.Extension -eq '.sig' })
+          if (@($files | Where-Object { $_.Name -like '*-setup.exe' }).Count -eq 0) { throw 'No NSIS installer was generated' }
+          foreach ($file in $files) {
+            Copy-Item $file.FullName dist-release
+            if ($file.Name -like '*-setup.exe') {
+              $target = Join-Path dist-release $file.Name
+              $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $($file.Name)" | Set-Content -Encoding ascii "$target.sha256"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EasyFT-signed-release
+          path: dist-release/*
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: signed-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EasyFT-signed-release
+          path: dist-release
+      - name: Publish signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          flags=(--generate-notes)
+          case "$GITHUB_REF_NAME" in
+            *-*) flags+=(--prerelease --latest=false) ;;
+            *) flags+=(--latest) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist-release/* --title "EasyFT $GITHUB_REF_NAME" "${flags[@]}"
